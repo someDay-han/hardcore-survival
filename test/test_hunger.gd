@@ -58,7 +58,7 @@ func test_hunger_drains_75_per_game_day_and_9_375_per_minute() -> void:
 	assert_eq(float(day["hunger"]), 75.0, "one 480s game day drains exactly 75 hunger")
 	assert_eq(float(state["hunger"]), 150.0, "tick leaves the caller state untouched")
 
-func test_hunger_floors_at_zero_without_starvation_damage() -> void:
+func test_hunger_floors_at_zero_and_starvation_damage_applies() -> void:
 	var config := _config()
 	var script = _core_script()
 	if script == null:
@@ -73,7 +73,7 @@ func test_hunger_floors_at_zero_without_starvation_damage() -> void:
 	assert_eq(float(drained["hunger"]), 0.0, "after enough days hunger has floored at zero")
 	var again: Dictionary = core.tick(drained, 60.0)[0]
 	assert_eq(float(again["hunger"]), 0.0, "hunger never goes negative")
-	assert_eq(float(again["health"]), initial_health, "ticket 08 starvation damage is not implemented here")
+	assert_true(float(again["health"]) < initial_health, "ticket 08: zero hunger now drains health through the core")
 
 func test_hunger_is_clamped_down_to_the_configured_cap() -> void:
 	var config := _config()

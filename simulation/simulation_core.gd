@@ -11,6 +11,10 @@ extends RefCounted
 # Contract: tick(state, delta) -> [new_state, events]
 #   new_state is a deep copy; the caller's state is never mutated.
 #   events is an Array of dictionaries (empty unless config defines events).
+#
+# Ticket 08 adds conditional per-second rules and config-driven actions. Both
+# interpret config-supplied field names, operators and bounds; this file still
+# contains no concrete rule and still owns no second clock or value authority.
 
 var _config: Dictionary
 
@@ -36,6 +40,38 @@ static func _step_name_at(steps: Array, index: int) -> String:
 			return str(step["name"])
 	return str(steps[steps.size() - 1]["name"])
 
+# One bounds interpretation shared by unconditional rules, conditional rules
+# and actions, so a configured floor or ceiling behaves identically everywhere.
+static func _bounded(rule: Dictionary, value: float) -> float:
+	if rule.has("min") and rule["min"] != null:
+		value = maxf(value, float(rule["min"]))
+	if rule.has("max") and rule["max"] != null:
+		value = minf(value, float(rule["max"]))
+	return value
+
+# A condition is a config triple: field, op, value. The core only interprets
+# it; it never names a survival quantity itself.
+static func _condition_matches(state: Dictionary, condition: Dictionary) -> bool:
+	if condition.is_empty():
+		return true
+	var field: String = str(condition["field"])
+	if not state.has(field):
+		return false
+	var observed: float = float(state[field])
+	var threshold: float = float(condition["value"])
+	match str(condition["op"]):
+		"equals":
+			return is_equal_approx(observed, threshold)
+		"not_equals":
+			return not is_equal_approx(observed, threshold)
+		"above":
+			return observed > threshold
+		"below":
+			return observed < threshold
+		_:
+			push_error("conditional rule operator is not supported: %s" % str(condition["op"]))
+			return false
+
 func tick(state: Dictionary, delta: float) -> Array:
 	assert(delta >= 0.0, "tick delta must be non-negative")
 	var new_state: Dictionary = state.duplicate(true)
@@ -48,12 +84,18 @@ func tick(state: Dictionary, delta: float) -> Array:
 		if rule.get("when_present", false) and not new_state.has(field):
 			continue
 		var per_second: float = rule["per_second"]
-		var value: float = float(new_state[field]) + per_second * delta
-		if rule.has("min") and rule["min"] != null:
-			value = maxf(value, float(rule["min"]))
-		if rule.has("max") and rule["max"] != null:
-			value = minf(value, float(rule["max"]))
-		new_state[field] = value
+		new_state[field] = _bounded(rule, float(new_state[field]) + per_second * delta)
+
+	# Conditional per-second rules run after the unconditional ones, so a
+	# condition sees the values this tick just produced.
+	for rule in _config.get("conditional_rates", []):
+		var field: String = rule["field"]
+		if rule.get("when_present", false) and not new_state.has(field):
+			continue
+		if not _condition_matches(new_state, rule.get("when", {})):
+			continue
+		var per_second: float = rule["per_second"]
+		new_state[field] = _bounded(rule, float(new_state[field]) + per_second * delta)
 
 	var events: Array = []
 
@@ -96,6 +138,8 @@ func tick(state: Dictionary, delta: float) -> Array:
 
 	for spec in _config.get("events", []):
 		var field: String = spec["field"]
+		if spec.get("when_present", false) and not state.has(field):
+			continue
 		var previous: float = float(state[field])
 		var current: float = float(new_state[field])
 		var threshold: float = float(spec["value"])
@@ -105,6 +149,10 @@ func tick(state: Dictionary, delta: float) -> Array:
 				crossed = previous <= threshold and current > threshold
 			"below":
 				crossed = previous >= threshold and current < threshold
+			"at_or_below":
+				# Fires once on the crossing; a value already on the floor
+				# does not re-emit on later ticks.
+				crossed = previous > threshold and current <= threshold
 			_:
 				push_error("simulation event op is not supported: %s" % str(spec["op"]))
 		if crossed:
@@ -118,3 +166,21 @@ func tick(state: Dictionary, delta: float) -> Array:
 			})
 
 	return [new_state, events]
+
+# Instantaneous, config-driven actions share the same state shape, bounds and
+# config as tick(). They add no clock and no second value authority. Callers
+# get a new state; an action that is not configured fails loudly.
+func apply_action(state: Dictionary, action: String) -> Array:
+	var actions: Dictionary = _config.get("actions", {})
+	var spec: Dictionary = actions.get(action, {})
+	if spec.is_empty():
+		push_error("simulation action is not configured: %s" % action)
+		return [state.duplicate(true), []]
+	var new_state: Dictionary = state.duplicate(true)
+	var effects: Dictionary = spec.get("effects", {})
+	for key in effects:
+		var field: String = str(key)
+		var effect: Dictionary = effects[key]
+		var delta: float = float(effect.get("delta", 0.0))
+		new_state[field] = _bounded(effect, float(new_state[field]) + delta)
+	return [new_state, []]
