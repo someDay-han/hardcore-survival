@@ -76,6 +76,12 @@ func tick(state: Dictionary, delta: float) -> Array:
 	assert(delta >= 0.0, "tick delta must be non-negative")
 	var new_state: Dictionary = state.duplicate(true)
 
+	# A configured inert condition freezes the world completely: no rate, no
+	# event and no transform can change a state already in that condition.
+	var inert: Dictionary = _config.get("inert_when", {})
+	if not inert.is_empty() and _condition_matches(state, inert):
+		return [new_state, []]
+
 	for rule in _config.get("rates", []):
 		var field: String = rule["field"]
 		# A rule may be marked optional in config: synthetic states that do not
@@ -165,6 +171,41 @@ func tick(state: Dictionary, delta: float) -> Array:
 				"current": current
 			})
 
+	# Config-driven post-event transforms. A spec names a trigger event; when
+	# that event fired this tick, a configured state replaces the world and a
+	# configured outcome event is appended so the caller can assert both at
+	# this single boundary. The core interprets config keys only and names no
+	# survival field itself.
+	for spec in _config.get("world_resets", []):
+		var trigger: String = str(spec.get("on_event", ""))
+		var triggered := false
+		for event in events:
+			if event is Dictionary and str(event.get("type", "")) == trigger:
+				triggered = true
+				break
+		if not triggered:
+			continue
+		# A configured preserve condition is the only exception: the state is
+		# patched in place and no reset outcome is emitted.
+		var preserved := false
+		for condition in spec.get("preserved_if", []):
+			if _condition_matches(new_state, condition):
+				preserved = true
+				break
+		if preserved:
+			var patch: Dictionary = spec.get("preserved_state", {})
+			for key in patch:
+				new_state[str(key)] = patch[key]
+			continue
+		var reset: Dictionary = spec.get("reset_state", {})
+		if not reset.is_empty():
+			new_state = reset.duplicate(true)
+		if spec.has("emit_event"):
+			events.append({
+				"type": str(spec["emit_event"]),
+				"triggered_by": trigger
+			})
+
 	return [new_state, events]
 
 # Instantaneous, config-driven actions share the same state shape, bounds and
@@ -175,6 +216,9 @@ func apply_action(state: Dictionary, action: String) -> Array:
 	var spec: Dictionary = actions.get(action, {})
 	if spec.is_empty():
 		push_error("simulation action is not configured: %s" % action)
+		return [state.duplicate(true), []]
+	var inert_state: Dictionary = _config.get("inert_when", {})
+	if not inert_state.is_empty() and _condition_matches(state, inert_state):
 		return [state.duplicate(true), []]
 	var new_state: Dictionary = state.duplicate(true)
 	var effects: Dictionary = spec.get("effects", {})
