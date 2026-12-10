@@ -49,6 +49,15 @@ if grep -q 'class_names have not been imported' "$TMP/suite.log"; then
 	echo "run_tests: GUT class cache is broken - refusing to report success" >&2
 	exit 1
 fi
+# GUT prints these totals only when non-zero. A script/parse error can leave
+# GUT exit 0 with "Testing passed" while the suite actually had errors,
+# warnings, risky/pending tests, or failures. Never report that as green.
+issues="$(grep -E '^[[:space:]]*(Errors|Warnings|Deprecated|Failing|Risky/Pending)[[:space:]]+[0-9]+' "$TMP/suite.log" || true)"
+if [ -n "$issues" ]; then
+	echo "run_tests: GUT reported non-zero issue totals - refusing to report success" >&2
+	echo "$issues" >&2
+	exit 1
+fi
 if [ "$rc" -ne 0 ]; then
 	echo "run_tests: $count test(s) ran, GUT exited $rc" >&2
 	exit "$rc"
