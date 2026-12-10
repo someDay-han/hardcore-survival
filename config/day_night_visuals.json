@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "phases": {
+    "day": {
+      "label": "DAY - gather what you need while the light holds",
+      "color": [0.53, 0.81, 0.92, 1.0]
+    },
+    "dusk": {
+      "label": "DUSK - the light is fading, prepare for dark",
+      "color": [0.96, 0.55, 0.36, 1.0]
+    },
+    "night": {
+      "label": "NIGHT - darkness is hungry, keep a light",
+      "color": [0.08, 0.10, 0.23, 1.0]
+    }
+  }
+}
