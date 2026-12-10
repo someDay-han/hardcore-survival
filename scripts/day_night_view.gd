@@ -8,6 +8,7 @@ extends Node2D
 
 const SIM_CONFIG_PATH := "res://config/simulation.json"
 const VISUALS_PATH := "res://config/day_night_visuals.json"
+const HUNGER_VISUALS_PATH := "res://config/hunger_visuals.json"
 const LOADER_PATH := "res://simulation/simulation_config.gd"
 const CORE_PATH := "res://simulation/simulation_core.gd"
 
@@ -18,6 +19,12 @@ var _phase_change_event: String = ""
 var _visuals: Dictionary = {}
 var _displayed_phase: String = ""
 var _last_phase_change: Dictionary = {}
+var _hunger_field: String = ""
+var _hunger_cap: float = 0.0
+var _hunger_full_width: float = 0.0
+var _hunger_label_prefix: String = ""
+var _displayed_hunger: float = 0.0
+var _hunger_ratio: float = 0.0
 
 func _ready() -> void:
 	initialize()
@@ -39,6 +46,7 @@ func initialize() -> void:
 	# the core uses instead of duplicating it here.
 	_phase_field = str(sequences[0].get("value_field", "phase"))
 	_phase_change_event = str(sequences[0].get("change_event", ""))
+	_configure_hunger(sim_config)
 
 	var core_script = load(CORE_PATH)
 	_core = core_script.new(sim_config)
@@ -69,6 +77,43 @@ func apply_state(state: Dictionary) -> void:
 		push_error("day/night view received a state without the core phase field")
 		return
 	render_phase(str(state[_phase_field]))
+	_render_hunger(state)
+
+# The hunger bar is configured, not hardwired: the field name and its cap come
+# from the same config the core uses, so a tuning change needs no view edit.
+func _configure_hunger(sim_config: Dictionary) -> void:
+	var loader = load(LOADER_PATH)
+	var visuals: Dictionary = loader.load_config(HUNGER_VISUALS_PATH)
+	_hunger_field = str(visuals.get("field", ""))
+	_hunger_full_width = float(visuals.get("full_width", 0.0))
+	_hunger_label_prefix = str(visuals.get("label", ""))
+	if _hunger_field == "":
+		push_error("hunger bar needs a state field in hunger_visuals.json")
+		return
+	for rule in sim_config.get("rates", []):
+		if rule is Dictionary and str(rule.get("field", "")) == _hunger_field:
+			_hunger_cap = float(rule["max"])
+			break
+	if _hunger_cap <= 0.0:
+		push_error("hunger bar field has no positive cap in simulation.json")
+		return
+	var background: ColorRect = get_node("HungerBackground")
+	var fill: ColorRect = get_node("HungerFill")
+	var bg_rgba: Array = visuals["background_color"]
+	var fill_rgba: Array = visuals["fill_color"]
+	background.color = Color(float(bg_rgba[0]), float(bg_rgba[1]), float(bg_rgba[2]), float(bg_rgba[3]))
+	fill.color = Color(float(fill_rgba[0]), float(fill_rgba[1]), float(fill_rgba[2]), float(fill_rgba[3]))
+
+# Paint the hunger bar from a core state only. A state without the configured
+# field is left alone (ticket 06 hands phase-only states to this same view).
+func _render_hunger(state: Dictionary) -> void:
+	if _hunger_field == "" or _hunger_cap <= 0.0 or not state.has(_hunger_field):
+		return
+	_displayed_hunger = float(state[_hunger_field])
+	_hunger_ratio = clampf(_displayed_hunger / _hunger_cap, 0.0, 1.0)
+	var fill: ColorRect = get_node("HungerFill")
+	fill.size = Vector2(_hunger_full_width * _hunger_ratio, fill.size.y)
+	get_node("HungerLabel").text = "%s %d / %d" % [_hunger_label_prefix, int(_displayed_hunger), int(_hunger_cap)]
 
 # Pure mapping from a phase label to node properties. Unknown phases are an
 # error, never a silent fallback to some default color.
@@ -92,3 +137,13 @@ func get_displayed_phase() -> String:
 # The phase-change event from the core's most recent tick (empty if none).
 func get_last_phase_change() -> Dictionary:
 	return _last_phase_change.duplicate()
+
+# Read-only hunger mirrors, derived only from the last core state painted.
+func get_displayed_hunger() -> float:
+	return _displayed_hunger
+
+func get_hunger_ratio() -> float:
+	return _hunger_ratio
+
+func get_hunger_cap() -> float:
+	return _hunger_cap
