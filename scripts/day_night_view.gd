@@ -10,6 +10,7 @@ const SIM_CONFIG_PATH := "res://config/simulation.json"
 const VISUALS_PATH := "res://config/day_night_visuals.json"
 const HUNGER_VISUALS_PATH := "res://config/hunger_visuals.json"
 const HEALTH_VISUALS_PATH := "res://config/health_visuals.json"
+const SANITY_VISUALS_PATH := "res://config/sanity_visuals.json"
 const LOADER_PATH := "res://simulation/simulation_config.gd"
 const CORE_PATH := "res://simulation/simulation_core.gd"
 
@@ -32,6 +33,12 @@ var _health_full_width: float = 0.0
 var _health_label_prefix: String = ""
 var _displayed_health: float = 0.0
 var _health_ratio: float = 0.0
+var _sanity_field: String = ""
+var _sanity_cap: float = 0.0
+var _sanity_full_width: float = 0.0
+var _sanity_label_prefix: String = ""
+var _displayed_sanity: float = 0.0
+var _sanity_ratio: float = 0.0
 
 func _ready() -> void:
 	initialize()
@@ -55,6 +62,7 @@ func initialize() -> void:
 	_phase_change_event = str(sequences[0].get("change_event", ""))
 	_configure_hunger(sim_config)
 	_configure_health(sim_config)
+	_configure_sanity(sim_config)
 
 	var core_script = load(CORE_PATH)
 	_core = core_script.new(sim_config)
@@ -87,6 +95,7 @@ func apply_state(state: Dictionary) -> void:
 	render_phase(str(state[_phase_field]))
 	_render_hunger(state)
 	_render_health(state)
+	_render_sanity(state)
 
 # The hunger bar is configured, not hardwired: the field name and its cap come
 # from the same config the core uses, so a tuning change needs no view edit.
@@ -161,6 +170,54 @@ func _render_health(state: Dictionary) -> void:
 	fill.size = Vector2(_health_full_width * _health_ratio, fill.size.y)
 	get_node("HealthLabel").text = "%s %d / %d" % [_health_label_prefix, int(_displayed_health), int(_health_cap)]
 
+# The sanity bar is configured like the other bars: the field name comes from
+# sanity_visuals.json and the cap from the simulation config the core uses. No
+# drain rate or gate lives in this view.
+func _configure_sanity(sim_config: Dictionary) -> void:
+	var loader = load(LOADER_PATH)
+	var visuals: Dictionary = loader.load_config(SANITY_VISUALS_PATH)
+	_sanity_field = str(visuals.get("field", ""))
+	_sanity_full_width = float(visuals.get("full_width", 0.0))
+	_sanity_label_prefix = str(visuals.get("label", ""))
+	if _sanity_field == "":
+		push_error("sanity bar needs a state field in sanity_visuals.json")
+		return
+	for rule in sim_config.get("rates", []):
+		if rule is Dictionary and str(rule.get("field", "")) == _sanity_field:
+			_sanity_cap = float(rule["max"])
+			break
+	if _sanity_cap <= 0.0:
+		push_error("sanity bar field has no positive cap in simulation.json")
+		return
+	var background: ColorRect = get_node("SanityBackground")
+	var fill: ColorRect = get_node("SanityFill")
+	var bg_rgba: Array = visuals["background_color"]
+	var fill_rgba: Array = visuals["fill_color"]
+	background.color = Color(float(bg_rgba[0]), float(bg_rgba[1]), float(bg_rgba[2]), float(bg_rgba[3]))
+	fill.color = Color(float(fill_rgba[0]), float(fill_rgba[1]), float(fill_rgba[2]), float(fill_rgba[3]))
+
+# Paint the sanity bar from a core state only. A state without the configured
+# field is left alone, so states from earlier tickets still work here.
+func _render_sanity(state: Dictionary) -> void:
+	if _sanity_field == "" or _sanity_cap <= 0.0 or not state.has(_sanity_field):
+		return
+	_displayed_sanity = float(state[_sanity_field])
+	_sanity_ratio = clampf(_displayed_sanity / _sanity_cap, 0.0, 1.0)
+	var fill: ColorRect = get_node("SanityFill")
+	fill.size = Vector2(_sanity_full_width * _sanity_ratio, fill.size.y)
+	get_node("SanityLabel").text = "%s %d / %d" % [_sanity_label_prefix, int(_displayed_sanity), int(_sanity_cap)]
+
+# Light is an INPUT to the core state, not a rule decided here. Writing these
+# fields into the state the core already owns adds no clock and no second
+# value authority; the core's next tick reads them and applies its own rule.
+func set_light_input(has_light: bool, light_distance: float) -> void:
+	if _core == null:
+		return
+	if _state.has("has_light"):
+		_state["has_light"] = has_light
+	if _state.has("light_distance"):
+		_state["light_distance"] = light_distance
+
 # Pure mapping from a phase label to node properties. Unknown phases are an
 # error, never a silent fallback to some default color.
 func render_phase(phase: String) -> void:
@@ -203,3 +260,13 @@ func get_health_ratio() -> float:
 
 func get_health_cap() -> float:
 	return _health_cap
+
+# Read-only sanity mirrors, derived only from the last core state painted.
+func get_displayed_sanity() -> float:
+	return _displayed_sanity
+
+func get_sanity_ratio() -> float:
+	return _sanity_ratio
+
+func get_sanity_cap() -> float:
+	return _sanity_cap
