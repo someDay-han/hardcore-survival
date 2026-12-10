@@ -3,6 +3,7 @@
   "state_fields": [
     "elapsed",
     "day_time",
+    "segment",
     "phase",
     "hunger",
     "health",
@@ -15,6 +16,7 @@
   "initial_state": {
     "elapsed": 0.0,
     "day_time": 0.0,
+    "segment": 0,
     "phase": "day",
     "hunger": 0.0,
     "health": 0.0,
@@ -29,5 +31,21 @@
   ],
   "events": [
     {"name": "elapsed_advanced", "field": "elapsed", "op": "above", "value": 1.0}
+  ],
+  "sequences": [
+    {
+      "clock_field": "elapsed",
+      "wrapped_field": "day_time",
+      "index_field": "segment",
+      "value_field": "phase",
+      "seconds_per_segment": 30.0,
+      "segments": 16,
+      "steps": [
+        {"name": "day", "segments": 8},
+        {"name": "dusk", "segments": 4},
+        {"name": "night", "segments": 4}
+      ],
+      "change_event": "phase_changed"
+    }
   ]
 }
