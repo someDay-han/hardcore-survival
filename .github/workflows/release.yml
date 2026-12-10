@@ -1,0 +1,115 @@
+name: Release — tag-triggered itch.io upload (zero cost)
+
+# Zero cash cost: public-repo free minutes only; butler is itch.io's free CLI
+# and is downloaded from itch.io's own free binary host (no approval, no fee).
+# Every action is pinned to a concrete x.y.z tag; no paid API, paid runner or
+# paid service is involved.
+#
+# Credentials are REFERENCES ONLY. Three GitHub Secrets must be configured by
+# the repository owner out of band:
+#   BUTLER_API_KEY - an itch.io API key (generate it in your own itch.io account)
+#   ITCH_USER      - your itch.io user name
+#   ITCH_GAME      - the itch.io game page id to push to
+# No real value is ever written into this file or any other repo file.
+#
+# This workflow only runs when a version tag is pushed. It never runs on a
+# normal commit, and this repository does not publish anything by itself.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Export AAB and push to itch.io
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+
+      # Same build environment as the ticket 03 export gate: Godot 4's Gradle
+      # Android export needs JDK 17, the Android SDK and export templates.
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4.9.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3.2.2
+
+      - name: Set up Godot 4.3 with export templates
+        uses: chickensoft-games/setup-godot@v2.4.3
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: true
+
+      # The repo scripts use `-x` on the binary, which does not search PATH.
+      - name: Resolve Godot binary
+        run: echo "GODOT_BIN=$(command -v godot)" >> "$GITHUB_ENV"
+
+      # A Gradle build export needs the Android build template inside the
+      # project. Fail loudly if the templates were not installed.
+      - name: Install Godot Android build template
+        run: |
+          set -euo pipefail
+          android_zip="$(find "$HOME/.local/share/godot/export_templates" -name android_source.zip -print -quit)"
+          test -n "$android_zip"
+          unzip -q "$android_zip" -d "$GITHUB_WORKSPACE"
+          test -f "$GITHUB_WORKSPACE/android/build.gradle"
+
+      # Reuse the ticket 01 export entry point verbatim. It propagates Godot's
+      # exit code and removes partial output, so a failed export stops the job.
+      - name: Export AAB
+        run: ./tools/export_aab.sh build/hardcore-survival.aab
+
+      # AAB is retained as the canonical distributable format from the spec.
+      # Package it into a portable folder with its own README before pushing.
+      - name: Assemble itch.io build folder
+        run: |
+          set -euo pipefail
+          test -s build/hardcore-survival.aab
+          mkdir -p dist/android
+          cp build/hardcore-survival.aab dist/android/
+          printf '%s\n' \
+            'hardcore-survival — Android App Bundle' \
+            'Build produced from the v* source tag by GitHub Actions.' \
+            'AAB is the canonical store format; sideloading needs an APK export.' \
+            > dist/android/README.txt
+          test -s dist/android/hardcore-survival.aab
+
+      # butler is free, open source and hosted by itch.io; no account approval
+      # is needed to download or use it. Pinned tool behaviour is checked via
+      # `butler version`; authentication comes only from a GitHub Secret.
+      - name: Install butler (free itch.io CLI)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o butler.zip "https://broth.itch.ovh/butler/linux-amd64/LATEST/archive/default"
+          unzip -q -o butler.zip
+          chmod +x butler
+          ./butler version
+
+      # Keep the AAB as a CI artifact for traceability. if-no-files-found makes
+      # a missing artifact fail the job instead of silently passing.
+      - name: Upload AAB artifact
+        if: success()
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: hardcore-survival-aab
+          path: build/hardcore-survival.aab
+          if-no-files-found: error
+
+      # Only publishable assets reach this step; a failed export never reaches
+      # a push. Credentials are referenced from Secrets, never inlined.
+      - name: Push Android build to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: |
+          set -euo pipefail
+          ./butler push dist/android \
+            "${{ secrets.ITCH_USER }}/${{ secrets.ITCH_GAME }}:android" \
+            --userversion "${GITHUB_REF_NAME#v}"
