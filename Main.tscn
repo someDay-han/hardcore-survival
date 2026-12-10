@@ -1,6 +1,9 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://Main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/DayNightView.tscn" id="2_view"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
+
+[node name="DayNightView" parent="." instance=ExtResource("2_view")]
