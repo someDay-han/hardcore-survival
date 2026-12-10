@@ -13,7 +13,8 @@
     "has_light",
     "light_distance",
     "has_revival_item",
-    "inventory"
+    "inventory",
+    "structures"
   ],
   "initial_state": {
     "elapsed": 0.0,
@@ -28,7 +29,8 @@
     "has_light": false,
     "light_distance": -1.0,
     "has_revival_item": false,
-    "inventory": {}
+    "inventory": {},
+    "structures": []
   },
   "rates": [
     {"field": "elapsed", "per_second": 1.0, "min": 0.0, "max": null},
@@ -76,6 +78,16 @@
         "min": 0.0,
         "max": null
       }
+    },
+    "craft_board": {
+      "consume": [{"field": "inventory", "key": "wood", "amount": 2.0, "min": 0.0, "max": null}],
+      "add": {"field": "inventory", "key": "board", "amount": 1.0, "min": 0.0, "max": null},
+      "emit_event": "crafted"
+    },
+    "build_campfire": {
+      "consume": [{"field": "inventory", "key": "board", "amount": 1.0, "min": 0.0, "max": null}],
+      "append": {"field": "structures", "value": {"type": "campfire"}},
+      "emit_event": "built"
     }
   },
   "events": [
@@ -104,7 +116,8 @@
         "has_light": false,
         "light_distance": -1.0,
         "has_revival_item": false,
-        "inventory": {}
+        "inventory": {},
+        "structures": []
       }
     }
   ],

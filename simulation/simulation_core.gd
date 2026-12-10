@@ -246,6 +246,22 @@ func apply_action(state: Dictionary, action: String) -> Array:
 	if not inert_state.is_empty() and _condition_matches(state, inert_state):
 		return [state.duplicate(true), []]
 	var new_state: Dictionary = state.duplicate(true)
+
+	# Configured requirements are interpreted, never defined, here: field, key,
+	# amount and bounds all come from config. An action that cannot pay every
+	# requirement is a no-op - no material is consumed, no product or structure
+	# appears, and no outcome event is emitted - so crafting and building stay
+	# atomic at this same single action boundary.
+	var requirements: Array = spec.get("consume", [])
+	for requirement in requirements:
+		var need: Dictionary = requirement
+		var need_field: String = str(need["field"])
+		var need_key: String = str(need["key"])
+		var needed: float = float(need["amount"])
+		var need_bucket: Dictionary = new_state.get(need_field, {})
+		if float(need_bucket.get(need_key, 0.0)) < needed:
+			return [state.duplicate(true), []]
+
 	var effects: Dictionary = spec.get("effects", {})
 	for key in effects:
 		var field: String = str(key)
@@ -266,4 +282,38 @@ func apply_action(state: Dictionary, action: String) -> Array:
 		var current: float = float(bucket.get(bucket_key, 0.0))
 		bucket[bucket_key] = _bounded(add, current + amount)
 		new_state[bucket_field] = bucket
-	return [new_state, []]
+
+	# Consumption reuses the very same bounds interpretation as rates and add.
+	# The affordability check above guarantees the subtraction cannot go below
+	# a configured floor, so no hidden clamp ever grants a free product.
+	for requirement in requirements:
+		var cost: Dictionary = requirement
+		var cost_field: String = str(cost["field"])
+		var cost_key: String = str(cost["key"])
+		var cost_amount: float = float(cost["amount"])
+		var cost_bucket: Dictionary = new_state.get(cost_field, {})
+		var available: float = float(cost_bucket.get(cost_key, 0.0))
+		cost_bucket[cost_key] = _bounded(cost, available - cost_amount)
+		new_state[cost_field] = cost_bucket
+
+	# Config-driven append adds one configured value to a configured collection
+	# in world state (e.g. a built structure). The value is copied so later
+	# actions cannot mutate the config or a caller's collection through it.
+	if spec.has("append"):
+		var append: Dictionary = spec["append"]
+		var list_field: String = str(append["field"])
+		var list: Array = new_state.get(list_field, [])
+		var value: Variant = append.get("value", null)
+		var added: Variant = value
+		if value is Dictionary:
+			added = value.duplicate(true)
+		elif value is Array:
+			added = value.duplicate(true)
+		list.append(added)
+		new_state[list_field] = list
+
+	# An optional outcome name from config is the only event an action emits.
+	var events: Array = []
+	if spec.has("emit_event"):
+		events.append({"type": str(spec["emit_event"]), "action": action})
+	return [new_state, events]
