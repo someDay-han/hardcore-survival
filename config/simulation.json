@@ -19,7 +19,7 @@
     "segment": 0,
     "phase": "day",
     "hunger": 150.0,
-    "health": 0.0,
+    "health": 100.0,
     "sanity": 0.0,
     "is_alive": true,
     "in_darkness": false,
@@ -28,10 +28,31 @@
   },
   "rates": [
     {"field": "elapsed", "per_second": 1.0, "min": 0.0, "max": null},
-    {"field": "hunger", "per_second": -0.15625, "min": 0.0, "max": 150.0, "when_present": true}
+    {"field": "hunger", "per_second": -0.15625, "min": 0.0, "max": 150.0, "when_present": true},
+    {"field": "health", "per_second": 0.0, "min": 0.0, "max": 100.0, "when_present": true}
   ],
+  "conditional_rates": [
+    {
+      "name": "starvation_damage",
+      "field": "health",
+      "per_second": -1.25,
+      "min": 0.0,
+      "max": 100.0,
+      "when_present": true,
+      "when": {"field": "hunger", "op": "equals", "value": 0.0}
+    }
+  ],
+  "actions": {
+    "eat": {
+      "effects": {
+        "hunger": {"delta": 50.0, "min": 0.0, "max": 150.0},
+        "health": {"delta": 5.0, "min": 0.0, "max": 100.0}
+      }
+    }
+  },
   "events": [
-    {"name": "elapsed_advanced", "field": "elapsed", "op": "above", "value": 1.0}
+    {"name": "elapsed_advanced", "field": "elapsed", "op": "above", "value": 1.0},
+    {"name": "death", "field": "health", "op": "at_or_below", "value": 0.0, "when_present": true}
   ],
   "sequences": [
     {

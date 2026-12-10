@@ -9,6 +9,7 @@ extends Node2D
 const SIM_CONFIG_PATH := "res://config/simulation.json"
 const VISUALS_PATH := "res://config/day_night_visuals.json"
 const HUNGER_VISUALS_PATH := "res://config/hunger_visuals.json"
+const HEALTH_VISUALS_PATH := "res://config/health_visuals.json"
 const LOADER_PATH := "res://simulation/simulation_config.gd"
 const CORE_PATH := "res://simulation/simulation_core.gd"
 
@@ -25,6 +26,12 @@ var _hunger_full_width: float = 0.0
 var _hunger_label_prefix: String = ""
 var _displayed_hunger: float = 0.0
 var _hunger_ratio: float = 0.0
+var _health_field: String = ""
+var _health_cap: float = 0.0
+var _health_full_width: float = 0.0
+var _health_label_prefix: String = ""
+var _displayed_health: float = 0.0
+var _health_ratio: float = 0.0
 
 func _ready() -> void:
 	initialize()
@@ -47,6 +54,7 @@ func initialize() -> void:
 	_phase_field = str(sequences[0].get("value_field", "phase"))
 	_phase_change_event = str(sequences[0].get("change_event", ""))
 	_configure_hunger(sim_config)
+	_configure_health(sim_config)
 
 	var core_script = load(CORE_PATH)
 	_core = core_script.new(sim_config)
@@ -78,6 +86,7 @@ func apply_state(state: Dictionary) -> void:
 		return
 	render_phase(str(state[_phase_field]))
 	_render_hunger(state)
+	_render_health(state)
 
 # The hunger bar is configured, not hardwired: the field name and its cap come
 # from the same config the core uses, so a tuning change needs no view edit.
@@ -115,6 +124,43 @@ func _render_hunger(state: Dictionary) -> void:
 	fill.size = Vector2(_hunger_full_width * _hunger_ratio, fill.size.y)
 	get_node("HungerLabel").text = "%s %d / %d" % [_hunger_label_prefix, int(_displayed_hunger), int(_hunger_cap)]
 
+# The health bar is configured the same way as the other bar: the field name
+# comes from health_visuals.json and the cap from the simulation config the
+# core uses. No damage rate or death rule lives in this view.
+func _configure_health(sim_config: Dictionary) -> void:
+	var loader = load(LOADER_PATH)
+	var visuals: Dictionary = loader.load_config(HEALTH_VISUALS_PATH)
+	_health_field = str(visuals.get("field", ""))
+	_health_full_width = float(visuals.get("full_width", 0.0))
+	_health_label_prefix = str(visuals.get("label", ""))
+	if _health_field == "":
+		push_error("health bar needs a state field in health_visuals.json")
+		return
+	for rule in sim_config.get("rates", []):
+		if rule is Dictionary and str(rule.get("field", "")) == _health_field:
+			_health_cap = float(rule["max"])
+			break
+	if _health_cap <= 0.0:
+		push_error("health bar field has no positive cap in simulation.json")
+		return
+	var background: ColorRect = get_node("HealthBackground")
+	var fill: ColorRect = get_node("HealthFill")
+	var bg_rgba: Array = visuals["background_color"]
+	var fill_rgba: Array = visuals["fill_color"]
+	background.color = Color(float(bg_rgba[0]), float(bg_rgba[1]), float(bg_rgba[2]), float(bg_rgba[3]))
+	fill.color = Color(float(fill_rgba[0]), float(fill_rgba[1]), float(fill_rgba[2]), float(fill_rgba[3]))
+
+# Paint the health bar from a core state only. A state without the configured
+# field is left alone, so phase-only states from earlier tickets still work.
+func _render_health(state: Dictionary) -> void:
+	if _health_field == "" or _health_cap <= 0.0 or not state.has(_health_field):
+		return
+	_displayed_health = float(state[_health_field])
+	_health_ratio = clampf(_displayed_health / _health_cap, 0.0, 1.0)
+	var fill: ColorRect = get_node("HealthFill")
+	fill.size = Vector2(_health_full_width * _health_ratio, fill.size.y)
+	get_node("HealthLabel").text = "%s %d / %d" % [_health_label_prefix, int(_displayed_health), int(_health_cap)]
+
 # Pure mapping from a phase label to node properties. Unknown phases are an
 # error, never a silent fallback to some default color.
 func render_phase(phase: String) -> void:
@@ -147,3 +193,13 @@ func get_hunger_ratio() -> float:
 
 func get_hunger_cap() -> float:
 	return _hunger_cap
+
+# Read-only health mirrors, derived only from the last core state painted.
+func get_displayed_health() -> float:
+	return _displayed_health
+
+func get_health_ratio() -> float:
+	return _health_ratio
+
+func get_health_cap() -> float:
+	return _health_cap

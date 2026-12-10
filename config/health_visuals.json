@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "field": "health",
+  "full_width": 400.0,
+  "fill_color": [0.85, 0.20, 0.20, 1.0],
+  "background_color": [0.12, 0.12, 0.18, 1.0],
+  "label": "HEALTH"
+}
