@@ -42,6 +42,11 @@ func tick(state: Dictionary, delta: float) -> Array:
 
 	for rule in _config.get("rates", []):
 		var field: String = rule["field"]
+		# A rule may be marked optional in config: synthetic states that do not
+		# track this field (e.g. a test of another rule) skip it instead of
+		# erroring. Real states built by create_initial_state always have it.
+		if rule.get("when_present", false) and not new_state.has(field):
+			continue
 		var per_second: float = rule["per_second"]
 		var value: float = float(new_state[field]) + per_second * delta
 		if rule.has("min") and rule["min"] != null:

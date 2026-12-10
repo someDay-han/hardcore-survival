@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "field": "hunger",
+  "full_width": 400.0,
+  "fill_color": [0.93, 0.55, 0.24, 1.0],
+  "background_color": [0.12, 0.12, 0.18, 1.0],
+  "label": "HUNGER"
+}
