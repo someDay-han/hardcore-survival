@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "state_fields": [
+    "elapsed",
+    "day_time",
+    "phase",
+    "hunger",
+    "health",
+    "sanity",
+    "is_alive",
+    "in_darkness",
+    "has_light",
+    "light_distance"
+  ],
+  "initial_state": {
+    "elapsed": 0.0,
+    "day_time": 0.0,
+    "phase": "day",
+    "hunger": 0.0,
+    "health": 0.0,
+    "sanity": 0.0,
+    "is_alive": true,
+    "in_darkness": false,
+    "has_light": false,
+    "light_distance": -1.0
+  },
+  "rates": [
+    {"field": "elapsed", "per_second": 1.0, "min": 0.0, "max": null}
+  ],
+  "events": [
+    {"name": "elapsed_advanced", "field": "elapsed", "op": "above", "value": 1.0}
+  ]
+}
