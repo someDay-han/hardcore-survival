@@ -1,0 +1,85 @@
+name: CI — headless tests + Android AAB gate
+
+# Zero cash cost: public-repo free minutes only. Every action below is a free
+# official/community setup action pinned to a concrete x.y.z tag; no paid API,
+# paid runner or third-party service is involved.
+#
+# The two jobs fail loudly: a non-zero step fails the job, the scripts never
+# fake a result, and the artifact upload fails if the AAB is absent.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Headless GUT tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+
+      - name: Set up Godot 4.3 (no export templates needed for tests)
+        uses: chickensoft-games/setup-godot@v2.4.3
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: false
+
+      # The repo scripts use `-x` on the binary, which does not search PATH,
+      # so hand them an absolute path resolved from the action's `godot`.
+      - name: Resolve Godot binary
+        run: echo "GODOT_BIN=$(command -v godot)" >> "$GITHUB_ENV"
+
+      - name: Run headless test suite
+        run: ./tools/run_tests.sh
+
+  export:
+    name: Export Android AAB
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+
+      # Godot 4 requires JDK 17 for its Gradle-based Android export.
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4.9.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3.2.2
+
+      - name: Set up Godot 4.3 with export templates
+        uses: chickensoft-games/setup-godot@v2.4.3
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Resolve Godot binary
+        run: echo "GODOT_BIN=$(command -v godot)" >> "$GITHUB_ENV"
+
+      # A Gradle build export needs the Android build template inside the
+      # project. Fail loudly if the templates were not installed.
+      - name: Install Godot Android build template
+        run: |
+          set -euo pipefail
+          android_zip="$(find "$HOME/.local/share/godot/export_templates" -name android_source.zip -print -quit)"
+          test -n "$android_zip"
+          unzip -q "$android_zip" -d "$GITHUB_WORKSPACE"
+          test -f "$GITHUB_WORKSPACE/android/build.gradle"
+
+      - name: Export AAB
+        run: ./tools/export_aab.sh build/hardcore-survival.aab
+
+      - name: Upload AAB artifact
+        if: success()
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: hardcore-survival-aab
+          path: build/hardcore-survival.aab
+          if-no-files-found: error
