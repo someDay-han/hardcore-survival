@@ -12,7 +12,8 @@
     "in_darkness",
     "has_light",
     "light_distance",
-    "has_revival_item"
+    "has_revival_item",
+    "inventory"
   ],
   "initial_state": {
     "elapsed": 0.0,
@@ -26,7 +27,8 @@
     "in_darkness": false,
     "has_light": false,
     "light_distance": -1.0,
-    "has_revival_item": false
+    "has_revival_item": false,
+    "inventory": {}
   },
   "rates": [
     {"field": "elapsed", "per_second": 1.0, "min": 0.0, "max": null},
@@ -65,6 +67,15 @@
         "hunger": {"delta": 50.0, "min": 0.0, "max": 150.0},
         "health": {"delta": 5.0, "min": 0.0, "max": 100.0}
       }
+    },
+    "gather": {
+      "add": {
+        "field": "inventory",
+        "key": "wood",
+        "amount": 2.0,
+        "min": 0.0,
+        "max": null
+      }
     }
   },
   "events": [
@@ -92,7 +103,8 @@
         "in_darkness": false,
         "has_light": false,
         "light_distance": -1.0,
-        "has_revival_item": false
+        "has_revival_item": false,
+        "inventory": {}
       }
     }
   ],

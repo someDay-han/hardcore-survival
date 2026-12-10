@@ -252,4 +252,18 @@ func apply_action(state: Dictionary, action: String) -> Array:
 		var effect: Dictionary = effects[key]
 		var delta: float = float(effect.get("delta", 0.0))
 		new_state[field] = _bounded(effect, float(new_state[field]) + delta)
+
+	# Additive effects on a keyed collection (e.g. an inventory) are interpreted
+	# by the same config-only rule as scalar effects: the field, key, amount and
+	# bounds are all supplied by config. The core names no resource and holds no
+	# count of its own, so this adds no second value authority or clock.
+	if spec.has("add"):
+		var add: Dictionary = spec["add"]
+		var bucket_field: String = str(add["field"])
+		var bucket_key: String = str(add["key"])
+		var amount: float = float(add["amount"])
+		var bucket: Dictionary = new_state.get(bucket_field, {})
+		var current: float = float(bucket.get(bucket_key, 0.0))
+		bucket[bucket_key] = _bounded(add, current + amount)
+		new_state[bucket_field] = bucket
 	return [new_state, []]
