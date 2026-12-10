@@ -11,7 +11,8 @@
     "is_alive",
     "in_darkness",
     "has_light",
-    "light_distance"
+    "light_distance",
+    "has_revival_item"
   ],
   "initial_state": {
     "elapsed": 0.0,
@@ -24,7 +25,8 @@
     "is_alive": true,
     "in_darkness": false,
     "has_light": false,
-    "light_distance": -1.0
+    "light_distance": -1.0,
+    "has_revival_item": false
   },
   "rates": [
     {"field": "elapsed", "per_second": 1.0, "min": 0.0, "max": null},
@@ -68,6 +70,31 @@
   "events": [
     {"name": "elapsed_advanced", "field": "elapsed", "op": "above", "value": 1.0},
     {"name": "death", "field": "health", "op": "at_or_below", "value": 0.0, "when_present": true}
+  ],
+  "inert_when": {"field": "is_alive", "op": "not_equals", "value": true},
+  "world_resets": [
+    {
+      "on_event": "death",
+      "emit_event": "world_reset",
+      "preserved_if": [
+        {"field": "has_revival_item", "op": "not_equals", "value": false}
+      ],
+      "preserved_state": {"health": 30.0, "has_revival_item": false},
+      "reset_state": {
+        "elapsed": 0.0,
+        "day_time": 0.0,
+        "segment": 0,
+        "phase": "day",
+        "hunger": 0.0,
+        "health": 0.0,
+        "sanity": 0.0,
+        "is_alive": false,
+        "in_darkness": false,
+        "has_light": false,
+        "light_distance": -1.0,
+        "has_revival_item": false
+      }
+    }
   ],
   "sequences": [
     {
