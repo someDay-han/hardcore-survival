@@ -26,6 +26,16 @@ static func create_initial_state(config: Dictionary) -> Dictionary:
 		state[field] = values[field]
 	return state
 
+static func _step_name_at(steps: Array, index: int) -> String:
+	if steps.is_empty():
+		return ""
+	var cursor: int = 0
+	for step in steps:
+		cursor += int(step["segments"])
+		if index < cursor:
+			return str(step["name"])
+	return str(steps[steps.size() - 1]["name"])
+
 func tick(state: Dictionary, delta: float) -> Array:
 	assert(delta >= 0.0, "tick delta must be non-negative")
 	var new_state: Dictionary = state.duplicate(true)
@@ -41,6 +51,44 @@ func tick(state: Dictionary, delta: float) -> Array:
 		new_state[field] = value
 
 	var events: Array = []
+
+	# Generic cyclic sequences. All cadence, labels and field names are supplied
+	# by config; this block only interprets them, so no concrete rule lives here.
+	for sequence in _config.get("sequences", []):
+		var clock_field: String = sequence["clock_field"]
+		var segment_seconds: float = float(sequence["seconds_per_segment"])
+		var total_segments: int = int(sequence["segments"])
+		assert(segment_seconds > 0.0 and total_segments > 0, "sequence cadence must be positive")
+		var clock: float = float(new_state[clock_field])
+		var index: int = int(floor(clock / segment_seconds)) % total_segments
+		var wrapped: float = fmod(clock, segment_seconds * float(total_segments))
+		var steps: Array = sequence["steps"]
+		new_state[sequence["wrapped_field"]] = wrapped
+		new_state[sequence["index_field"]] = index
+		new_state[sequence["value_field"]] = _step_name_at(steps, index)
+
+		# Walk the segments actually traversed so a large delta still reports
+		# every boundary that was crossed, in order. One cycle is the cap since
+		# labels repeat after that.
+		var previous_clock: float = float(state.get(clock_field, clock))
+		var previous_abs: int = int(floor(previous_clock / segment_seconds))
+		var current_abs: int = int(floor(clock / segment_seconds))
+		var walked: int = mini(maxi(0, current_abs - previous_abs), total_segments)
+		var previous_name: String = _step_name_at(steps, previous_abs % total_segments)
+		for offset in range(1, walked + 1):
+			var at_index: int = (previous_abs + offset) % total_segments
+			var at_name: String = _step_name_at(steps, at_index)
+			if at_name != previous_name and sequence.has("change_event"):
+				events.append({
+					"type": sequence["change_event"],
+					"field": sequence["value_field"],
+					"previous": previous_name,
+					"current": at_name,
+					"index": at_index,
+					"wrapped": float(at_index) * segment_seconds
+				})
+			previous_name = at_name
+
 	for spec in _config.get("events", []):
 		var field: String = spec["field"]
 		var previous: float = float(state[field])
