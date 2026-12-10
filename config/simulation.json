@@ -20,7 +20,7 @@
     "phase": "day",
     "hunger": 150.0,
     "health": 100.0,
-    "sanity": 0.0,
+    "sanity": 100.0,
     "is_alive": true,
     "in_darkness": false,
     "has_light": false,
@@ -29,7 +29,8 @@
   "rates": [
     {"field": "elapsed", "per_second": 1.0, "min": 0.0, "max": null},
     {"field": "hunger", "per_second": -0.15625, "min": 0.0, "max": 150.0, "when_present": true},
-    {"field": "health", "per_second": 0.0, "min": 0.0, "max": 100.0, "when_present": true}
+    {"field": "health", "per_second": 0.0, "min": 0.0, "max": 100.0, "when_present": true},
+    {"field": "sanity", "per_second": 0.0, "min": 0.0, "max": 100.0, "when_present": true}
   ],
   "conditional_rates": [
     {
@@ -40,6 +41,20 @@
       "max": 100.0,
       "when_present": true,
       "when": {"field": "hunger", "op": "equals", "value": 0.0}
+    },
+    {
+      "name": "dusk_or_light_sanity_drain",
+      "field": "sanity",
+      "per_second": -0.08333333333333333,
+      "min": 0.0,
+      "max": 100.0,
+      "when_present": true,
+      "when": {
+        "any_of": [
+          {"field": "phase", "op": "equals", "value": "dusk"},
+          {"field": "has_light", "op": "equals", "value": 1.0}
+        ]
+      }
     }
   ],
   "actions": {

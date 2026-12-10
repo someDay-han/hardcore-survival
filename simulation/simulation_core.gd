@@ -49,17 +49,42 @@ static func _bounded(rule: Dictionary, value: float) -> float:
 		value = minf(value, float(rule["max"]))
 	return value
 
-# A condition is a config triple: field, op, value. The core only interprets
-# it; it never names a survival quantity itself.
+# A condition is a config triple (field, op, value) or a config-supplied
+# "any_of" list of such triples. The core only interprets the structure; which
+# fields, values and operators take part is decided entirely by config.
 static func _condition_matches(state: Dictionary, condition: Dictionary) -> bool:
 	if condition.is_empty():
 		return true
+	# A compound condition matches when at least one alternative matches. The
+	# core still owns no concrete rule and no second authority.
+	if condition.has("any_of"):
+		var alternatives: Array = condition["any_of"]
+		for alternative in alternatives:
+			if _condition_matches(state, alternative):
+				return true
+		return false
 	var field: String = str(condition["field"])
 	if not state.has(field):
 		return false
-	var observed: float = float(state[field])
-	var threshold: float = float(condition["value"])
-	match str(condition["op"]):
+	var observed_raw: Variant = state[field]
+	var expected_raw: Variant = condition["value"]
+	var op: String = str(condition["op"])
+	# A categorical field compares as text; a numeric or boolean field compares
+	# as a number. Both sides come from config or state, never from this file.
+	if typeof(observed_raw) == TYPE_STRING or typeof(expected_raw) == TYPE_STRING:
+		var observed_text: String = str(observed_raw)
+		var expected_text: String = str(expected_raw)
+		match op:
+			"equals":
+				return observed_text == expected_text
+			"not_equals":
+				return observed_text != expected_text
+			_:
+				push_error("conditional rule operator is not supported for text: %s" % op)
+				return false
+	var observed: float = float(observed_raw)
+	var threshold: float = float(expected_raw)
+	match op:
 		"equals":
 			return is_equal_approx(observed, threshold)
 		"not_equals":
@@ -69,7 +94,7 @@ static func _condition_matches(state: Dictionary, condition: Dictionary) -> bool
 		"below":
 			return observed < threshold
 		_:
-			push_error("conditional rule operator is not supported: %s" % str(condition["op"]))
+			push_error("conditional rule operator is not supported: %s" % op)
 			return false
 
 func tick(state: Dictionary, delta: float) -> Array:
