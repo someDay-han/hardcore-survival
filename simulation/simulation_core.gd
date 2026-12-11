@@ -63,6 +63,15 @@ static func _condition_matches(state: Dictionary, condition: Dictionary) -> bool
 			if _condition_matches(state, alternative):
 				return true
 		return false
+	# The AND counterpart uses the same recursion, so nested any_of/all_of
+	# structures are interpreted the same way. Which fields take part is still
+	# decided entirely by config; this is structure interpretation only.
+	if condition.has("all_of"):
+		var requirements: Array = condition["all_of"]
+		for requirement in requirements:
+			if not _condition_matches(state, requirement):
+				return false
+		return true
 	var field: String = str(condition["field"])
 	if not state.has(field):
 		return false
@@ -129,6 +138,28 @@ func tick(state: Dictionary, delta: float) -> Array:
 		new_state[field] = _bounded(rule, float(new_state[field]) + per_second * delta)
 
 	var events: Array = []
+
+	# Config-driven conditional events. A spec names a condition and, optionally,
+	# a damage rule; when the condition matches this tick, the event is emitted
+	# and the configured per-second damage is applied through the same bounds
+	# interpreter as every other rule. No damage value, field name or phase
+	# label lives in this file — the core only interprets the config shape.
+	# This runs alongside the conditional rates, before the clock sequence
+	# rewrites the phase field, so a seeded phase is still visible to a gate.
+	for spec in _config.get("conditional_events", []):
+		if not _condition_matches(new_state, spec.get("when", {})):
+			continue
+		var damage: Dictionary = spec.get("damage", {})
+		if not damage.is_empty():
+			var damage_field: String = str(damage["field"])
+			if new_state.has(damage_field):
+				var applied_delta: float = float(damage.get("per_second", 0.0)) * delta
+				new_state[damage_field] = _bounded(damage, float(new_state[damage_field]) + applied_delta)
+		events.append({
+			"type": str(spec["name"]),
+			"field": str(damage.get("field", "")),
+			"damage_per_second": float(damage.get("per_second", 0.0))
+		})
 
 	# Generic cyclic sequences. All cadence, labels and field names are supplied
 	# by config; this block only interprets them, so no concrete rule lives here.
