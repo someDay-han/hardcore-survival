@@ -76,7 +76,8 @@ func test_save_then_load_round_trips_the_world_state_exactly() -> void:
 		"has_light": false,
 		"light_distance": -1.0,
 		"has_revival_item": true,
-		"inventory": {"wood": 3.0, "stone": 2.0}
+		"inventory": {"wood": 3.0, "stone": 2.0},
+		"structures": []
 	}
 	var path := _tmp_path("roundtrip")
 	var saved: bool = saver.save(world, path)

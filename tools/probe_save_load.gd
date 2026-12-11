@@ -59,7 +59,8 @@ func _init() -> void:
 		"has_light": false,
 		"light_distance": -1.0,
 		"has_revival_item": true,
-		"inventory": {"wood": 3.0, "stone": 2.0}
+		"inventory": {"wood": 3.0, "stone": 2.0},
+		"structures": []
 	}
 	var path := _path("roundtrip")
 	print("SAVELOAD_SAVE_OK:" + str(saver.save(world, path)).to_lower())
