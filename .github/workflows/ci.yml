@@ -72,7 +72,7 @@ jobs:
           test -n "$android_zip"
           # Godot 4.3 expects res://android/build/build.gradle plus a version
           # marker at res://android/.build_version (VERSION_FULL_CONFIG).
-          version="$("$GODOT_BIN" --headless --version | sed 's/\.[^.]*$//')"
+          version="$("$GODOT_BIN" --headless --version | sed 's/\.official.*$//')"
           mkdir -p "$GITHUB_WORKSPACE/android/build"
           printf '%s\n' "$version" > "$GITHUB_WORKSPACE/android/.build_version"
           : > "$GITHUB_WORKSPACE/android/build/.gdignore"
