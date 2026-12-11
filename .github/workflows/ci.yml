@@ -70,7 +70,7 @@ jobs:
           set -euo pipefail
           android_zip="$(find "$HOME/.local/share/godot/export_templates" -name android_source.zip -print -quit)"
           test -n "$android_zip"
-          unzip -q "$android_zip" -d "$GITHUB_WORKSPACE"
+          unzip -q "$android_zip" -d "$GITHUB_WORKSPACE/android"
           test -f "$GITHUB_WORKSPACE/android/build.gradle"
 
       - name: Export AAB
