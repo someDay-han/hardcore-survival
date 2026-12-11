@@ -49,9 +49,30 @@ static func _bounded(rule: Dictionary, value: float) -> float:
 		value = minf(value, float(rule["max"]))
 	return value
 
+# One operator interpreter shared by conditions and derived fields. The core
+# knows only operator names; every operand comes from config or state.
+static func _compare(observed: float, threshold: float, op: String) -> bool:
+	match op:
+		"equals":
+			return is_equal_approx(observed, threshold)
+		"not_equals":
+			return not is_equal_approx(observed, threshold)
+		"above":
+			return observed > threshold
+		"below":
+			return observed < threshold
+		"at_or_above":
+			return observed >= threshold
+		"at_or_below":
+			return observed <= threshold
+		_:
+			push_error("conditional rule operator is not supported: %s" % op)
+			return false
+
 # A condition is a config triple (field, op, value) or a config-supplied
-# "any_of" list of such triples. The core only interprets the structure; which
-# fields, values and operators take part is decided entirely by config.
+# "any_of"/"all_of" list of such triples. The core only interprets the
+# structure; which fields, values and operators take part is decided entirely
+# by config.
 static func _condition_matches(state: Dictionary, condition: Dictionary) -> bool:
 	if condition.is_empty():
 		return true
@@ -93,18 +114,33 @@ static func _condition_matches(state: Dictionary, condition: Dictionary) -> bool
 				return false
 	var observed: float = float(observed_raw)
 	var threshold: float = float(expected_raw)
-	match op:
-		"equals":
-			return is_equal_approx(observed, threshold)
-		"not_equals":
-			return not is_equal_approx(observed, threshold)
-		"above":
-			return observed > threshold
-		"below":
-			return observed < threshold
-		_:
-			push_error("conditional rule operator is not supported: %s" % op)
-			return false
+	return _compare(observed, threshold, op)
+
+# Derived fields are computed from the incoming state before any rule runs, so
+# every rule sees one consistent set of inputs. A spec either maps a condition
+# to two configured values, or declares a hysteresis pair: a set condition and
+# a clear condition with thresholds expressed as a ratio of a configured cap.
+# Field names, values, ratios and operators all come from config; this function
+# interprets that shape and owns no survival constant of its own.
+static func _derive_fields(state: Dictionary, config: Dictionary) -> void:
+	for spec in config.get("derived_fields", []):
+		var field: String = str(spec["field"])
+		if not state.has(field):
+			continue
+		if spec.has("hysteresis"):
+			var hyst: Dictionary = spec["hysteresis"]
+			var watched: String = str(hyst["field"])
+			if not state.has(watched):
+				continue
+			var observed: float = float(state[watched])
+			var cap: float = float(hyst["cap"])
+			if _compare(observed, cap * float(hyst["set_ratio"]), str(hyst["set_op"])):
+				state[field] = hyst["set_value"]
+			elif _compare(observed, cap * float(hyst["clear_ratio"]), str(hyst["clear_op"])):
+				state[field] = hyst["clear_value"]
+			continue
+		var matched: bool = _condition_matches(state, spec.get("when", {}))
+		state[field] = spec["value_when_true"] if matched else spec["value_when_false"]
 
 func tick(state: Dictionary, delta: float) -> Array:
 	assert(delta >= 0.0, "tick delta must be non-negative")
@@ -115,6 +151,10 @@ func tick(state: Dictionary, delta: float) -> Array:
 	var inert: Dictionary = _config.get("inert_when", {})
 	if not inert.is_empty() and _condition_matches(state, inert):
 		return [new_state, []]
+
+	# Compute configured input fields once, from the incoming state, so light,
+	# darkness and shadow gates all read one consistent snapshot this tick.
+	_derive_fields(new_state, _config)
 
 	for rule in _config.get("rates", []):
 		var field: String = rule["field"]

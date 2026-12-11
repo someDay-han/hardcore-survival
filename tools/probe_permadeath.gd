@@ -66,4 +66,22 @@ func _init() -> void:
 	print("PERMADEATH_REVIVAL_HEALTH:%.3f" % float(revived["health"]))
 	print("PERMADEATH_REVIVAL_ITEM:" + str(revived["has_revival_item"]).to_lower())
 	print("PERMADEATH_REVIVAL_ELAPSED:%.3f" % float(revived["elapsed"]))
+
+	# The exception is reachable through a config-driven action with a real
+	# cost in crafted boards.
+	var poor: Dictionary = script.create_initial_state(config)
+	var poor_granted: Array = core.apply_action(poor, "craft_revival_item")
+	print("PERMADEATH_GRANT_WITHOUT_COST:%d" % int(float(poor_granted[0]["has_revival_item"])))
+	var rich: Dictionary = script.create_initial_state(config)
+	rich["inventory"] = {"board": 2.0}
+	var granted: Array = core.apply_action(rich, "craft_revival_item")
+	print("PERMADEATH_GRANT_HAS_ITEM:%d" % int(float(granted[0]["has_revival_item"])))
+	print("PERMADEATH_GRANT_BOARDS_LEFT:%.3f" % float(granted[0]["inventory"]["board"]))
+	print("PERMADEATH_GRANT_EVENT:%d" % _count(granted[1], "revival_item_granted"))
+	var grant_death: Dictionary = granted[0].duplicate(true)
+	grant_death["hunger"] = 0.0
+	grant_death["health"] = 1.0
+	var grant_result: Array = core.tick(grant_death, 4.0)
+	print("PERMADEATH_GRANT_RESET_EVENTS:%d" % _count(grant_result[1], "world_reset"))
+	print("PERMADEATH_GRANT_ALIVE:" + str(grant_result[0]["is_alive"]).to_lower())
 	quit(0)

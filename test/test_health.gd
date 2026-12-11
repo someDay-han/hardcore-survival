@@ -110,7 +110,7 @@ func core_starve_health(script, config: Dictionary, seconds: float) -> float:
 	state["health"] = 100.0
 	return float(core.tick(state, seconds)[0]["health"])
 
-func test_eat_raises_hunger_stops_damage_and_regens_health() -> void:
+func test_eat_raises_hunger_and_stops_damage_without_healing() -> void:
 	var core = _shipped_core()
 	var script = _core_script()
 	if core == null or script == null:
@@ -122,10 +122,10 @@ func test_eat_raises_hunger_stops_damage_and_regens_health() -> void:
 	var result: Array = core.apply_action(starving, "eat")
 	var fed: Dictionary = result[0]
 	assert_eq(float(fed["hunger"]), 50.0, "eating restores the configured hunger amount")
-	assert_eq(float(fed["health"]), 95.0, "eating regens the configured health amount")
+	assert_eq(float(fed["health"]), 90.0, "eating does not restore health; the spec only ties eating to hunger")
 	assert_eq(float(starving["hunger"]), 0.0, "the action does not mutate the caller state")
 	var after: Dictionary = core.tick(fed, 4.0)[0]
-	assert_eq(float(after["health"]), 95.0, "being fed stops starvation damage")
+	assert_eq(float(after["health"]), 90.0, "being fed stops starvation damage without healing")
 	assert_almost_eq(float(after["hunger"]), 49.375, 0.0001, "hunger still drains at the normal rate after eating")
 
 func test_eat_respects_the_configured_bounds() -> void:
@@ -138,7 +138,7 @@ func test_eat_respects_the_configured_bounds() -> void:
 	var topped: Dictionary = _state_with(script, 140.0, 98.0)
 	var clamped: Dictionary = core.apply_action(topped, "eat")[0]
 	assert_eq(float(clamped["hunger"]), 150.0, "eating cannot exceed the configured hunger cap")
-	assert_eq(float(clamped["health"]), 100.0, "regen cannot exceed the configured health cap")
+	assert_eq(float(clamped["health"]), 98.0, "eating leaves health untouched, even below its cap")
 
 func test_health_floors_at_zero_and_emits_one_death_event() -> void:
 	var core = _shipped_core()

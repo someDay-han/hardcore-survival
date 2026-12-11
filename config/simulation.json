@@ -12,6 +12,8 @@
     "in_darkness",
     "has_light",
     "light_distance",
+    "near_light",
+    "shadow_creatures",
     "has_revival_item",
     "inventory",
     "structures"
@@ -25,9 +27,11 @@
     "health": 100.0,
     "sanity": 100.0,
     "is_alive": true,
-    "in_darkness": false,
-    "has_light": false,
+    "in_darkness": 0.0,
+    "has_light": 0.0,
     "light_distance": -1.0,
+    "near_light": 0.0,
+    "shadow_creatures": 0.0,
     "has_revival_item": false,
     "inventory": {},
     "structures": []
@@ -58,7 +62,7 @@
       "when": {
         "any_of": [
           {"field": "phase", "op": "equals", "value": "dusk"},
-          {"field": "has_light", "op": "equals", "value": 1.0}
+          {"field": "near_light", "op": "equals", "value": 1.0}
         ]
       }
     },
@@ -69,31 +73,25 @@
       "min": 0.0,
       "max": 100.0,
       "when_present": true,
-      "when": {
-        "all_of": [
-          {"field": "phase", "op": "equals", "value": "night"},
-          {"field": "has_light", "op": "equals", "value": 0.0}
-        ]
-      }
+      "when": {"field": "in_darkness", "op": "equals", "value": 1.0}
     }
   ],
   "conditional_events": [
     {
       "name": "charlie_damage",
-      "when": {
-        "all_of": [
-          {"field": "phase", "op": "equals", "value": "night"},
-          {"field": "has_light", "op": "equals", "value": 0.0}
-        ]
-      },
+      "when": {"field": "in_darkness", "op": "equals", "value": 1.0},
       "damage": {"field": "health", "per_second": -0.25, "min": 0.0, "max": 100.0}
+    },
+    {
+      "name": "shadow_attack",
+      "when": {"field": "shadow_creatures", "op": "equals", "value": 1.0},
+      "damage": {"field": "health", "per_second": -0.5, "min": 0.0, "max": 100.0}
     }
   ],
   "actions": {
     "eat": {
       "effects": {
-        "hunger": {"delta": 50.0, "min": 0.0, "max": 150.0},
-        "health": {"delta": 5.0, "min": 0.0, "max": 100.0}
+        "hunger": {"delta": 50.0, "min": 0.0, "max": 150.0}
       }
     },
     "gather": {
@@ -114,11 +112,58 @@
       "consume": [{"field": "inventory", "key": "board", "amount": 1.0, "min": 0.0, "max": null}],
       "append": {"field": "structures", "value": {"type": "campfire"}},
       "emit_event": "built"
+    },
+    "craft_revival_item": {
+      "consume": [{"field": "inventory", "key": "board", "amount": 2.0, "min": 0.0, "max": null}],
+      "effects": {"has_revival_item": {"delta": 1.0, "min": 0.0, "max": 1.0}},
+      "emit_event": "revival_item_granted"
     }
   },
   "events": [
     {"name": "elapsed_advanced", "field": "elapsed", "op": "above", "value": 1.0},
     {"name": "death", "field": "health", "op": "at_or_below", "value": 0.0, "when_present": true}
+  ],
+  "derived_fields": [
+    {
+      "field": "near_light",
+      "when": {
+        "any_of": [
+          {"field": "has_light", "op": "equals", "value": 1.0},
+          {
+            "all_of": [
+              {"field": "light_distance", "op": "at_or_above", "value": 0.0},
+              {"field": "light_distance", "op": "at_or_below", "value": 5.0}
+            ]
+          }
+        ]
+      },
+      "value_when_true": 1.0,
+      "value_when_false": 0.0
+    },
+    {
+      "field": "in_darkness",
+      "when": {
+        "all_of": [
+          {"field": "phase", "op": "equals", "value": "night"},
+          {"field": "near_light", "op": "equals", "value": 0.0}
+        ]
+      },
+      "value_when_true": 1.0,
+      "value_when_false": 0.0
+    },
+    {
+      "field": "shadow_creatures",
+      "hysteresis": {
+        "field": "sanity",
+        "cap": 100.0,
+        "set_op": "at_or_below",
+        "set_ratio": 0.15,
+        "clear_op": "at_or_above",
+        "clear_ratio": 0.175,
+        "set_value": 1.0,
+        "clear_value": 0.0
+      }
+    }
   ],
   "inert_when": {"field": "is_alive", "op": "not_equals", "value": true},
   "world_resets": [
@@ -138,9 +183,11 @@
         "health": 0.0,
         "sanity": 0.0,
         "is_alive": false,
-        "in_darkness": false,
-        "has_light": false,
+        "in_darkness": 0.0,
+        "has_light": 0.0,
         "light_distance": -1.0,
+        "near_light": 0.0,
+        "shadow_creatures": 0.0,
         "has_revival_item": false,
         "inventory": {},
         "structures": []

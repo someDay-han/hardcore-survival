@@ -36,12 +36,25 @@ func _named_rule(config: Dictionary, section: String, name: String) -> Dictionar
 				return rule
 	return {}
 
+func _derived_spec(config: Dictionary, field: String) -> Dictionary:
+	var list: Variant = config.get("derived_fields", [])
+	if list is Array:
+		for spec in list:
+			if spec is Dictionary and str(spec.get("field", "")) == field:
+				return spec
+	return {}
+
 func _state(script, config: Dictionary, phase: String, has_light: bool, sanity: float, health: float) -> Dictionary:
 	var state: Dictionary = script.create_initial_state(config)
 	state["phase"] = phase
-	state["has_light"] = has_light
+	state["has_light"] = 1.0 if has_light else 0.0
 	state["sanity"] = sanity
 	state["health"] = health
+	return state
+
+func _state_with_distance(script, config: Dictionary, phase: String, has_light: bool, distance: float, sanity: float, health: float) -> Dictionary:
+	var state: Dictionary = _state(script, config, phase, has_light, sanity, health)
+	state["light_distance"] = distance
 	return state
 
 func _sanity_after(script, config: Dictionary, phase: String, has_light: bool, seconds: float) -> float:
@@ -125,6 +138,64 @@ func test_slow_dusk_rule_is_intact_and_never_stacks_with_darkness() -> void:
 	assert_almost_eq(_sanity_after(script, config, "day", true, 60.0), 95.0, 0.0001, "near light still drains only the slow -5/min")
 	assert_almost_eq(_sanity_after(script, config, "night", false, 60.0), 50.0, 0.0001, "a dark night drains only the -50/min, never -55/min")
 
+func test_a_light_source_within_configured_distance_counts_as_near() -> void:
+	var script = _core_script()
+	if script == null:
+		return
+	var config: Dictionary = _config()
+	var core = script.new(config)
+	var state: Dictionary = _state_with_distance(script, config, "night", false, 2.0, 100.0, 100.0)
+	var after: Dictionary = core.tick(state, 60.0)[0]
+	assert_almost_eq(float(after["sanity"]), 95.0, 0.0001, "a nearby light source leaves only the slow -5/min drain")
+	assert_eq(float(after["in_darkness"]), 0.0, "a nearby light source means the core is not in darkness")
+	assert_false(_has_event(core.tick(state, 1.0)[1], "charlie_damage"), "a nearby light source stops the Charlie event")
+
+func test_a_light_source_beyond_configured_distance_does_not_count_as_near() -> void:
+	var script = _core_script()
+	if script == null:
+		return
+	var config: Dictionary = _config()
+	var core = script.new(config)
+	var state: Dictionary = _state_with_distance(script, config, "night", false, 50.0, 100.0, 100.0)
+	var after: Dictionary = core.tick(state, 60.0)[0]
+	assert_eq(float(after["sanity"]), 50.0, "a distant light source still costs the full -50/min")
+	assert_eq(float(after["in_darkness"]), 1.0, "a distant light source leaves the core in darkness")
+	assert_true(_has_event(core.tick(state, 1.0)[1], "charlie_damage"), "a distant light source does not stop Charlie")
+
+func test_in_darkness_is_derived_from_phase_and_near_light_not_phase_alone() -> void:
+	var script = _core_script()
+	if script == null:
+		return
+	var config: Dictionary = _config()
+	var core = script.new(config)
+	var night_dark: Dictionary = _state(script, config, "night", false, 100.0, 100.0)
+	var night_lit: Dictionary = _state(script, config, "night", true, 100.0, 100.0)
+	var dusk_dark: Dictionary = _state(script, config, "dusk", false, 100.0, 100.0)
+	var day_dark: Dictionary = _state(script, config, "day", false, 100.0, 100.0)
+	assert_eq(float(core.tick(night_dark, 1.0)[0]["in_darkness"]), 1.0, "an unlit night is darkness")
+	assert_eq(float(core.tick(night_lit, 1.0)[0]["in_darkness"]), 0.0, "a lit night is not darkness")
+	assert_eq(float(core.tick(dusk_dark, 1.0)[0]["in_darkness"]), 0.0, "dusk is not darkness")
+	assert_eq(float(core.tick(day_dark, 1.0)[0]["in_darkness"]), 0.0, "day is not darkness")
+
+func test_changing_only_the_configured_near_distance_moves_the_light_gate() -> void:
+	var script = _core_script()
+	if script == null:
+		return
+	var config: Dictionary = _config()
+	var near_spec: Dictionary = _derived_spec(config, "near_light")
+	assert_false(near_spec.is_empty(), "a derived near-light field exists to be tuned")
+	if near_spec.is_empty():
+		return
+	var alternatives: Array = near_spec["when"]["any_of"]
+	var bounds: Array = (alternatives[1] as Dictionary)["all_of"]
+	var core = script.new(config)
+	var near_state: Dictionary = _state_with_distance(script, config, "night", false, 2.0, 100.0, 100.0)
+	assert_eq(float(core.tick(near_state, 60.0)[0]["sanity"]), 95.0, "baseline treats distance 2 as near")
+	# Config-only edit: shrink the near radius so distance 2 is now far away.
+	(bounds[1] as Dictionary)["value"] = 1.0
+	var tighter_core = script.new(config)
+	assert_eq(float(tighter_core.tick(near_state, 60.0)[0]["sanity"]), 50.0, "the same distance is now darkness after a config-only edit")
+
 func test_darkness_drain_floors_sanity_and_tick_leaves_caller_untouched() -> void:
 	var script = _core_script()
 	if script == null:
@@ -152,30 +223,32 @@ func test_only_config_edits_change_the_darkness_rate_gates_and_damage() -> void:
 	rate_rule["per_second"] = -0.4166666666666667
 	assert_almost_eq(_sanity_after(script, faster, "night", false, 60.0), 75.0, 0.0001, "a config-only rate edit drains 25 in one dark minute")
 
-	# RED 2: change only the phase gate; night stops draining and day starts.
+	# RED 2: change only the derived darkness phase gate; night stops, day starts.
 	var regated: Dictionary = shipped.duplicate(true)
-	var gate_rule: Dictionary = _named_rule(regated, "conditional_rates", "total_darkness_sanity_drain")
-	var gates: Array = gate_rule["when"]["all_of"]
+	var dark_spec: Dictionary = _derived_spec(regated, "in_darkness")
+	assert_false(dark_spec.is_empty(), "a derived darkness field exists to be tuned")
+	if dark_spec.is_empty():
+		return
+	var gates: Array = dark_spec["when"]["all_of"]
 	(gates[0] as Dictionary)["value"] = "day"
 	assert_eq(_sanity_after(script, regated, "night", false, 60.0), 100.0, "a config-only phase edit stops the night drain")
 	assert_almost_eq(_sanity_after(script, regated, "day", false, 60.0), 50.0, 0.0001, "the same edit moves the drain to the configured phase")
 
-	# RED 3: change only the light gate; holding light no longer stops the -50.
+	# RED 3: change only the derived near-light gate; light no longer stops -50.
 	var relit: Dictionary = shipped.duplicate(true)
-	var light_rule: Dictionary = _named_rule(relit, "conditional_rates", "total_darkness_sanity_drain")
-	var light_gates: Array = light_rule["when"]["all_of"]
+	var lit_spec: Dictionary = _derived_spec(relit, "in_darkness")
+	var light_gates: Array = lit_spec["when"]["all_of"]
 	(light_gates[1] as Dictionary)["value"] = 1.0
 	assert_almost_eq(_sanity_after(script, relit, "night", true, 60.0), 45.0, 0.0001, "a config-only light-gate edit applies the -50 even with light (plus the slow -5)")
 	assert_eq(_sanity_after(script, relit, "night", false, 60.0), 100.0, "the same edit stops the drain when no light is held")
 
-	# RED 4: change only the Charlie event's light gate; the event follows it.
+	# RED 4: change only the Charlie event's darkness gate; the event follows it.
 	var revent: Dictionary = shipped.duplicate(true)
 	var event_rule: Dictionary = _named_rule(revent, "conditional_events", "charlie_damage")
 	assert_false(event_rule.is_empty(), "a Charlie event rule exists to be tuned")
 	if event_rule.is_empty():
 		return
-	var event_gates: Array = event_rule["when"]["all_of"]
-	(event_gates[1] as Dictionary)["value"] = 1.0
+	event_rule["when"]["value"] = 0.0
 	assert_false(_has_event(_events_after(script, revent, "night", false, 1.0), "charlie_damage"), "a config-only event-gate edit stops the dark-night event")
 	assert_true(_has_event(_events_after(script, revent, "night", true, 1.0), "charlie_damage"), "the same edit moves the event to the lit condition")
 

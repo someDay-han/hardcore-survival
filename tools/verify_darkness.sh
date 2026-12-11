@@ -113,9 +113,9 @@ else
 	fail "rate config edit did not change behavior: '$(get DARKNESS_RATE_PER_MIN)' '$(get DARKNESS_NIGHT_60S)'"
 fi
 
-# RED 2: change only the phase gate; night stops, day starts.
+# RED 2: change only the derived darkness phase gate; night stops, day starts.
 cp "$BACKUP" "$SIM"
-sed -i '/"name": "total_darkness_sanity_drain"/,/"damage": {"field": "health"/ s/"value": "night"/"value": "day"/' "$SIM"
+sed -i '/"field": "in_darkness"/,/"value_when_true"/ s/"value": "night"/"value": "day"/' "$SIM"
 CURRENT="$(snapshot)"
 if [ "$(get DARKNESS_NIGHT_60S)" = "DARKNESS_NIGHT_60S:100.000" ] \
 	&& [ "$(get DARKNESS_DAY_DARK_60S)" = "DARKNESS_DAY_DARK_60S:50.000" ] \
@@ -126,9 +126,9 @@ else
 	fail "phase gate edit did not move behavior: '$(get DARKNESS_NIGHT_60S)' '$(get DARKNESS_DAY_DARK_60S)' '$(get DARKNESS_CHARLIE_NIGHT)'"
 fi
 
-# RED 3: change only the light gate; holding light no longer stops either effect.
+# RED 3: change only the derived near-light gate; holding light no longer stops either effect.
 cp "$BACKUP" "$SIM"
-sed -i '/"name": "total_darkness_sanity_drain"/,/"damage": {"field": "health"/ s/"value": 0\.0/"value": 1.0/' "$SIM"
+sed -i '/"field": "in_darkness"/,/"value_when_true"/ s/"op": "equals", "value": 0\.0/"op": "equals", "value": 1.0/' "$SIM"
 CURRENT="$(snapshot)"
 if [ "$(get DARKNESS_NIGHT_60S)" = "DARKNESS_NIGHT_60S:100.000" ] \
 	&& [ "$(get DARKNESS_NIGHT_LIGHT_60S)" = "DARKNESS_NIGHT_LIGHT_60S:45.000" ] \

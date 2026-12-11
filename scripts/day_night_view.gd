@@ -213,10 +213,20 @@ func _render_sanity(state: Dictionary) -> void:
 func set_light_input(has_light: bool, light_distance: float) -> void:
 	if _core == null:
 		return
+	# The core owns one numeric 0/1 representation for this input; never write
+	# a bool into a state whose gates compare numerically.
 	if _state.has("has_light"):
-		_state["has_light"] = has_light
+		_state["has_light"] = 1.0 if has_light else 0.0
 	if _state.has("light_distance"):
 		_state["light_distance"] = light_distance
+
+# Read-only mirror of the numeric light input, so an input handler can be
+# verified headlessly without reaching into the view's private state.
+func get_light_state() -> Dictionary:
+	return {
+		"has_light": float(_state.get("has_light", 0.0)),
+		"light_distance": float(_state.get("light_distance", -1.0))
+	}
 
 # Pure mapping from a phase label to node properties. Unknown phases are an
 # error, never a silent fallback to some default color.
