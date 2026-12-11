@@ -165,10 +165,11 @@ else:
     no("BUTLER_API_KEY assigned a literal (no secret expression): %s" % bad_key)
 
 push_runs = [r for r in runs if "butler push" in r]
-if push_runs and any("secrets." in r for r in push_runs):
-    ok("butler push target is built from secret references")
+if (push_runs and any("$ITCH_USER" in r and "$ITCH_GAME" in r for r in push_runs)
+        and "ITCH_USER:" in raw and "ITCH_GAME:" in raw):
+    ok("butler push target is built from secret-backed env vars")
 else:
-    no("butler push target is built from secret references")
+    no("butler push target is built from secret-backed env vars")
 
 # No fake artifact / no fake release.
 if not any(re.search(r"touch\s+\S+\.aab", r) for r in runs):

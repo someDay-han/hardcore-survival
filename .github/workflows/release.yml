@@ -112,8 +112,13 @@ jobs:
       - name: Push Android build to itch.io
         env:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_USER: ${{ secrets.ITCH_USER }}
+          ITCH_GAME: ${{ secrets.ITCH_GAME }}
+          VERSION_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          # Secrets are passed as env vars, never interpolated into shell source,
+          # so a value containing shell metacharacters cannot alter the command.
           ./butler push dist/android \
-            "${{ secrets.ITCH_USER }}/${{ secrets.ITCH_GAME }}:android" \
-            --userversion "${GITHUB_REF_NAME#v}"
+            "$ITCH_USER/$ITCH_GAME:android" \
+            --userversion "${VERSION_TAG#v}"
