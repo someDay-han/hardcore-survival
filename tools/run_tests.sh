@@ -53,6 +53,12 @@ fi
 # GUT exit 0 with "Testing passed" while the suite actually had errors,
 # warnings, risky/pending tests, or failures. Never report that as green.
 issues="$(grep -E '^[[:space:]]*(Errors|Warnings|Deprecated|Failing|Risky/Pending)[[:space:]]+[0-9]+' "$TMP/suite.log" || true)"
+# GUT can log a SCRIPT ERROR (e.g. calling a nonexistent method) without
+# counting it as a failed assertion — a false green. Treat it as a failure.
+script_errors="$(grep -E 'SCRIPT ERROR|Parse Error' "$TMP/suite.log" || true)"
+if [ -n "$script_errors" ]; then
+	issues="${issues}${issues:+$'\n'}${script_errors}"
+fi
 if [ -n "$issues" ]; then
 	echo "run_tests: GUT reported non-zero issue totals - refusing to report success" >&2
 	echo "$issues" >&2

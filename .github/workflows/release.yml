@@ -39,7 +39,7 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3.2.2
+        uses: android-actions/setup-android@v4.0.4
 
       - name: Set up Godot 4.3 with export templates
         uses: chickensoft-games/setup-godot@v2.4.3

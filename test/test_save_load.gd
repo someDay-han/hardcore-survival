@@ -141,7 +141,7 @@ func test_reloading_a_reset_world_keeps_it_dead_and_inert() -> void:
 	assert_eq(float(acted["health"]), 0.0, "an action cannot restore health to the reloaded world")
 
 	# A second save/load instance holds no hidden living world either.
-	var other = script.new(config)
+	var other = _save_module().new(config)
 	var reloaded_again: Variant = other.load(path)
 	assert_true(reloaded_again is Dictionary, "a fresh boundary loads the same save")
 	if reloaded_again is Dictionary:
