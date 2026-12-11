@@ -4,7 +4,7 @@
 
 **Blocked by:** 05: 昼夜相位推进与事件
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 场景渲染随时段变化（截图或状态断言可证明）
 - [ ] 场景从仿真核心读取当前时段，不自行计时

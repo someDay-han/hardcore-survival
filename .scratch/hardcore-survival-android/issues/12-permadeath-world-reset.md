@@ -4,7 +4,7 @@
 
 **Blocked by:** 08: 生命条与饥饿致死
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 死亡且未使用复活道具时世界状态被清空
 - [ ] 发出世界重置事件，测试可断言

@@ -4,7 +4,7 @@
 
 **Blocked by:** 06: 时段可视化与可玩场景
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 饥饿上限 150、每个游戏日消耗 75，数值来自配置
 - [ ] UI 条反映当前饥饿值

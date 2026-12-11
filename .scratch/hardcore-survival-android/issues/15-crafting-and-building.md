@@ -4,7 +4,7 @@
 
 **Blocked by:** 14: 采集与资源库存
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 至少一个配方制作成功并正确消耗材料
 - [ ] 至少一个建造物出现在世界状态

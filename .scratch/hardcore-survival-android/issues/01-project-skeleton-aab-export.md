@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 本地能打开 Godot 4 工程并运行空场景
 - [ ] 通过 Godot 导出流程生成 .aab，产物存在且非空

@@ -4,7 +4,7 @@
 
 **Blocked by:** 03: GitHub Actions 测试/导出门禁; 06: 时段可视化与可玩场景
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] CI 在 tag 时产出可发布的 AAB/资产
 - [ ] 上传 itch.io 的流程有文档且可重复

@@ -4,7 +4,7 @@
 
 **Blocked by:** 04: 仿真核心 tick 契约与配置加载
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 一天等于 8 分钟、16 段 × 30 秒
 - [ ] 白天→黄昏→夜晚→白天的顺序与边界可断言

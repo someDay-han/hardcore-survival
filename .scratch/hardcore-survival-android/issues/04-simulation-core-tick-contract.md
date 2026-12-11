@@ -4,7 +4,7 @@
 
 **Blocked by:** 03: GitHub Actions 测试/导出门禁
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 仿真核心不引用渲染节点、资源加载或平台 API
 - [ ] 读取配置后行为随配置变化（用一个替换值在测试中证明）

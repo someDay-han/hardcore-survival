@@ -4,7 +4,7 @@
 
 **Blocked by:** 10: 黑暗惩罚与查理攻击
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 理智 ≤ 该角色上限的 15% 时生成暗影生物并攻击
 - [ ] 理智 ≥ 17.5% 时暗影生物消失

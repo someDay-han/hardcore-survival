@@ -4,7 +4,7 @@
 
 **Blocked by:** 02: 无头测试框架接入
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] push / PR 触发测试 job 与导出 job
 - [ ] 测试或导出失败时工作流红色且非零退出

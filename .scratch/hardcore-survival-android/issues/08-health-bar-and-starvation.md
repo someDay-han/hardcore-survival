@@ -4,7 +4,7 @@
 
 **Blocked by:** 07: 饥饿条与按日消耗
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 饥饿归零后生命以 1.25/秒流失
 - [ ] 进食后停止流失并恢复

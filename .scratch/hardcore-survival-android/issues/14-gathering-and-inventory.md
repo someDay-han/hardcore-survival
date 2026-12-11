@@ -4,7 +4,7 @@
 
 **Blocked by:** 08: 生命条与饥饿致死
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 采集动作增加库存
 - [ ] 库存状态由仿真核心维护，而非界面自行修改

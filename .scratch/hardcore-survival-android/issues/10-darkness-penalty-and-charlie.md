@@ -4,7 +4,7 @@
 
 **Blocked by:** 09: 理智条与光照/黄昏速率
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 完全黑暗中理智 -50/分钟，测试断言该速率
 - [ ] 黑暗中触发查理式伤害事件

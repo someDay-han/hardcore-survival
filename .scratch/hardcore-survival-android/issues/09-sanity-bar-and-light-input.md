@@ -4,7 +4,7 @@
 
 **Blocked by:** 08: 生命条与饥饿致死
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 理智条可见
 - [ ] 黄昏及近光源处理智 -5/分钟，测试断言该速率

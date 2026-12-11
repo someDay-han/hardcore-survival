@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: 工程骨架与 AAB 导出预设
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 本地无头模式运行测试套件全部通过
 - [ ] 套件不启动图形窗口、不依赖安卓模拟器或网络

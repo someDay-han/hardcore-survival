@@ -4,7 +4,7 @@
 
 **Blocked by:** 12: 永久死亡与世界重置
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 保存后读取的世界状态与保存前一致
 - [ ] 已重置的世界在重载后仍为空
