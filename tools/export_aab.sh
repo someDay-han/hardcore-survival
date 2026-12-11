@@ -22,7 +22,7 @@ mkdir -p "$(dirname "$OUT")"
 rm -f "$OUT"
 
 set +e
-"$GODOT" --headless --path "$ROOT" --export-release "Android" "$OUT"
+"$GODOT" --headless --path "$ROOT" --verbose --export-release "Android" "$OUT"
 rc=$?
 set -e
 
