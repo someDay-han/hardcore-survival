@@ -126,7 +126,7 @@ resolved = any("command -v godot" in r for r in runs)
 (ok if resolved else no)("release job resolves an absolute GODOT_BIN")
 
 # Gradle Android export needs the in-project build template.
-tpl = any("android/build.gradle" in r for r in runs)
+tpl = any("android/build/build.gradle" in r for r in runs)
 (ok if tpl else no)("release job installs the Godot Android build template")
 
 # butler is itch.io's FREE CLI: downloaded from broth.itch.ovh, no approval.

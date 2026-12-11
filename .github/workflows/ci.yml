@@ -70,8 +70,14 @@ jobs:
           set -euo pipefail
           android_zip="$(find "$HOME/.local/share/godot/export_templates" -name android_source.zip -print -quit)"
           test -n "$android_zip"
-          unzip -q "$android_zip" -d "$GITHUB_WORKSPACE/android"
-          test -f "$GITHUB_WORKSPACE/android/build.gradle"
+          # Godot 4.3 expects res://android/build/build.gradle plus a version
+          # marker at res://android/.build_version (VERSION_FULL_CONFIG).
+          version="$("$GODOT_BIN" --headless --version | sed 's/\.[^.]*$//')"
+          mkdir -p "$GITHUB_WORKSPACE/android/build"
+          printf '%s\n' "$version" > "$GITHUB_WORKSPACE/android/.build_version"
+          : > "$GITHUB_WORKSPACE/android/build/.gdignore"
+          unzip -q "$android_zip" -d "$GITHUB_WORKSPACE/android/build"
+          test -f "$GITHUB_WORKSPACE/android/build/build.gradle"
 
       - name: Export AAB
         run: ./tools/export_aab.sh build/hardcore-survival.aab
