@@ -59,6 +59,32 @@
           {"field": "has_light", "op": "equals", "value": 1.0}
         ]
       }
+    },
+    {
+      "name": "total_darkness_sanity_drain",
+      "field": "sanity",
+      "per_second": -0.8333333333333334,
+      "min": 0.0,
+      "max": 100.0,
+      "when_present": true,
+      "when": {
+        "all_of": [
+          {"field": "phase", "op": "equals", "value": "night"},
+          {"field": "has_light", "op": "equals", "value": 0.0}
+        ]
+      }
+    }
+  ],
+  "conditional_events": [
+    {
+      "name": "charlie_damage",
+      "when": {
+        "all_of": [
+          {"field": "phase", "op": "equals", "value": "night"},
+          {"field": "has_light", "op": "equals", "value": 0.0}
+        ]
+      },
+      "damage": {"field": "health", "per_second": -0.25, "min": 0.0, "max": 100.0}
     }
   ],
   "actions": {

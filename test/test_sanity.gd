@@ -124,7 +124,10 @@ func test_changing_only_config_changes_the_rate_and_the_gate() -> void:
 	var alternatives: Array = regated_rule["when"]["any_of"]
 	(alternatives[0] as Dictionary)["value"] = "night"
 	assert_eq(_drain(script, regated, "dusk", false, 100.0, 60.0), 100.0, "a config-only phase-gate edit stops the dusk drain")
-	assert_almost_eq(_drain(script, regated, "night", false, 100.0, 60.0), 95.0, 0.0001, "the same edit moves the drain to the configured phase")
+	# Ticket 10 adds an independent -50/min total-darkness rule. With the slow
+	# rule re-gated to night, a dark night now takes both rates (-5 and -50),
+	# so the correct observation is 100 - 5 - 50 = 45, not 95.
+	assert_almost_eq(_drain(script, regated, "night", false, 100.0, 60.0), 45.0, 0.0001, "the same edit moves the slow drain to the configured phase, which also takes the darkness penalty")
 
 	# RED 3: only the light gate changes, so light stops and unlit day starts.
 	var relighted: Dictionary = shipped.duplicate(true)

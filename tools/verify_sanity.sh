@@ -59,9 +59,11 @@ if [ "$(get SANITY_DUSK_60S)" = "SANITY_DUSK_60S:95.000" ] \
 else
 	fail "conditional rate wrong: '$(get SANITY_DUSK_60S)' '$(get SANITY_DUSK_120S)' '$(get SANITY_LIGHT_60S)'"
 fi
+# An unlit day takes no slow drain (100). An unlit night now takes ticket 10's
+# distinct -50/min total-darkness rule (50), not the slow -5/min rule.
 if [ "$(get SANITY_DAY_DARK_60S)" = "SANITY_DAY_DARK_60S:100.000" ] \
-	&& [ "$(get SANITY_NIGHT_60S)" = "SANITY_NIGHT_60S:100.000" ]; then
-	pass "unlit day and night do not take the slow conditional drain"
+	&& [ "$(get SANITY_NIGHT_60S)" = "SANITY_NIGHT_60S:50.000" ]; then
+	pass "unlit day takes no slow drain; unlit night takes ticket 10's -50/min instead"
 else
 	fail "non-gated phases drained: '$(get SANITY_DAY_DARK_60S)' '$(get SANITY_NIGHT_60S)'"
 fi
@@ -118,11 +120,13 @@ fi
 cp "$BACKUP_S" "$SIM"
 sed -i 's/"value": "dusk"/"value": "night"/' "$SIM"
 CURRENT="$(snapshot)"
+# With the slow rule re-gated to night, a dark night now takes both the slow
+# -5/min and ticket 10's -50/min, so 100 - 5 - 50 = 45 (was 95 before t10).
 if [ "$(get SANITY_DUSK_60S)" = "SANITY_DUSK_60S:100.000" ] \
-	&& [ "$(get SANITY_NIGHT_60S)" = "SANITY_NIGHT_60S:95.000" ] \
+	&& [ "$(get SANITY_NIGHT_60S)" = "SANITY_NIGHT_60S:45.000" ] \
 	&& [ "$(get SANITY_DUSK_60S)" != "$green_dusk" ] \
 	&& [ "$(get SANITY_NIGHT_60S)" != "$green_night" ]; then
-	pass "RED: config-only phase gate edit moves the drain to another phase"
+	pass "RED: config-only phase gate edit moves the slow drain to another phase"
 else
 	fail "phase gate config edit did not move the drain: '$(get SANITY_DUSK_60S)' '$(get SANITY_NIGHT_60S)'"
 fi
