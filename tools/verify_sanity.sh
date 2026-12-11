@@ -37,6 +37,9 @@ fi
 snapshot() {
 	"$GODOT" --headless --path "$ROOT" --script "$PROBE" 2>&1 | grep '^SANITY_'
 }
+snapshot_light() {
+	"$GODOT" --headless --path "$ROOT" --script "res://tools/probe_light_input.gd" 2>&1 | grep '^LIGHT_INPUT_'
+}
 CURRENT="$(snapshot)"
 if ! printf '%s\n' "$CURRENT" | grep -q '^SANITY_INITIAL:'; then
 	echo "FATAL: sanity probe produced no observations" >&2
@@ -97,6 +100,17 @@ if [ "$(get SANITY_UNLIT_INPUT_60S)" = "SANITY_UNLIT_INPUT_60S:100.000" ] \
 else
 	fail "light input seam wrong: '$(get SANITY_UNLIT_INPUT_60S)' '$(get SANITY_LIGHT_INPUT_60S)'"
 fi
+LIGHT_CURRENT="$(snapshot_light)"
+lightget() { printf '%s\n' "$LIGHT_CURRENT" | grep "^$1:" | head -n 1; }
+if [ "$(lightget LIGHT_INPUT_ACTION)" = "LIGHT_INPUT_ACTION:1" ] \
+	&& [ "$(lightget LIGHT_INPUT_INITIAL)" = "LIGHT_INPUT_INITIAL:0" ] \
+	&& [ "$(lightget LIGHT_INPUT_ON)" = "LIGHT_INPUT_ON:1" ] \
+	&& [ "$(lightget LIGHT_INPUT_ON_DISTANCE)" = "LIGHT_INPUT_ON_DISTANCE:0.000" ] \
+	&& [ "$(lightget LIGHT_INPUT_OFF)" = "LIGHT_INPUT_OFF:0" ]; then
+	pass "a real player input action toggles the numeric light state"
+else
+	fail "player light input wiring wrong: $LIGHT_CURRENT"
+fi
 
 # --- AC4: RED -> GREEN by editing config only -------------------------------
 green_dusk="$(get SANITY_DUSK_60S)"
@@ -133,7 +147,7 @@ fi
 
 # RED 3: change only the light gate; near light stops and unlit day starts.
 cp "$BACKUP_S" "$SIM"
-sed -i '/"field": "has_light"/s/"value": 1.0/"value": 0.0/' "$SIM"
+sed -i '/"field": "near_light"/s/"value": 1.0/"value": 0.0/' "$SIM"
 CURRENT="$(snapshot)"
 if [ "$(get SANITY_LIGHT_60S)" = "SANITY_LIGHT_60S:100.000" ] \
 	&& [ "$(get SANITY_DAY_DARK_60S)" = "SANITY_DAY_DARK_60S:95.000" ] \

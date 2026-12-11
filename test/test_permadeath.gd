@@ -140,3 +140,35 @@ func test_a_revival_item_is_the_only_exception_to_the_wipe() -> void:
 	assert_eq(after["has_revival_item"], false, "the revival item is consumed")
 	assert_eq(float(after["elapsed"]), 46.0, "the preserved world keeps its clock instead of being wiped")
 	assert_eq(float(dying["elapsed"]), 42.0, "the caller state is untouched on revival too")
+
+func test_the_revival_item_is_reachable_through_a_config_driven_action() -> void:
+	var core = _shipped_core()
+	var script = _core_script()
+	if core == null or script == null:
+		return
+	if not core.has_method("apply_action"):
+		return
+	var config: Dictionary = _config()
+	var poor: Dictionary = script.create_initial_state(config)
+	var denied: Array = core.apply_action(poor, "craft_revival_item")
+	assert_eq(float(denied[0]["has_revival_item"]), 0.0, "without the crafted resource the grant is a no-op")
+	assert_eq(_events_of_type(denied[1], "revival_item_granted").size(), 0, "a failed grant emits no event")
+
+	# Two boards are a meaningful cost: each one is crafted from gathered wood.
+	var rich: Dictionary = script.create_initial_state(config)
+	rich["inventory"] = {"board": 2.0}
+	var granted: Array = core.apply_action(rich, "craft_revival_item")
+	assert_eq(float(granted[0]["has_revival_item"]), 1.0, "the configured action grants the revival item")
+	assert_eq(float(granted[0]["inventory"]["board"]), 0.0, "the action consumes the crafted resource")
+	assert_eq(_events_of_type(granted[1], "revival_item_granted").size(), 1, "a successful grant emits its configured event")
+
+	# The granted item preserves ticket 12's world on death.
+	var dying: Dictionary = granted[0].duplicate(true)
+	dying["hunger"] = 0.0
+	dying["health"] = 1.0
+	dying["elapsed"] = 42.0
+	var result: Array = core.tick(dying, 4.0)
+	assert_eq(_events_of_type(result[1], "world_reset").size(), 0, "a granted item prevents the wipe")
+	assert_eq(result[0]["is_alive"], true, "the player survives death with the granted item")
+	assert_eq(float(result[0]["health"]), 30.0, "the granted item restores the configured health")
+	assert_eq(result[0]["has_revival_item"], false, "the granted item is consumed on use")

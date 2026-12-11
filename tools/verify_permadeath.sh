@@ -84,6 +84,18 @@ else
 	fail "revival exception wrong: $(get PERMADEATH_REVIVAL_RESET_EVENTS) $(get PERMADEATH_REVIVAL_ALIVE) $(get PERMADEATH_REVIVAL_HEALTH) $(get PERMADEATH_REVIVAL_ELAPSED)"
 fi
 
+# --- AC4b: the exception is reachable through a real, costly action ---------
+if [ "$(get PERMADEATH_GRANT_WITHOUT_COST)" = "PERMADEATH_GRANT_WITHOUT_COST:0" ] \
+	&& [ "$(get PERMADEATH_GRANT_HAS_ITEM)" = "PERMADEATH_GRANT_HAS_ITEM:1" ] \
+	&& [ "$(get PERMADEATH_GRANT_BOARDS_LEFT)" = "PERMADEATH_GRANT_BOARDS_LEFT:0.000" ] \
+	&& [ "$(get PERMADEATH_GRANT_EVENT)" = "PERMADEATH_GRANT_EVENT:1" ] \
+	&& [ "$(get PERMADEATH_GRANT_RESET_EVENTS)" = "PERMADEATH_GRANT_RESET_EVENTS:0" ] \
+	&& [ "$(get PERMADEATH_GRANT_ALIVE)" = "PERMADEATH_GRANT_ALIVE:true" ]; then
+	pass "a config-driven costly action grants a working revival item"
+else
+	fail "revival grant unreachable or ineffective: $(get PERMADEATH_GRANT_HAS_ITEM) $(get PERMADEATH_GRANT_BOARDS_LEFT) $(get PERMADEATH_GRANT_RESET_EVENTS)"
+fi
+
 # --- AC5: RED -> GREEN by editing config only ------------------------------
 green_reset="$(get PERMADEATH_RESET_EVENTS)"
 green_alt="$(get PERMADEATH_ALT_RESET_EVENTS)"
@@ -91,6 +103,7 @@ green_health="$(get PERMADEATH_HEALTH)"
 green_revival_reset="$(get PERMADEATH_REVIVAL_RESET_EVENTS)"
 green_revival_alive="$(get PERMADEATH_REVIVAL_ALIVE)"
 green_revival_health="$(get PERMADEATH_REVIVAL_HEALTH)"
+green_grant="$(get PERMADEATH_GRANT_HAS_ITEM)"
 
 # RED 1: rename the configured reset event; the emitted event must follow it.
 sed -i 's/"emit_event": "world_reset"/"emit_event": "world_wiped"/' "$SIM"
@@ -126,6 +139,17 @@ else
 	fail "revival patch did not follow config: $(get PERMADEATH_REVIVAL_HEALTH)"
 fi
 
+# RED 4: raise only the grant cost; the same crafted boards no longer suffice.
+cp "$BACKUP" "$SIM"
+sed -i 's/"key": "board", "amount": 2.0/"key": "board", "amount": 3.0/' "$SIM"
+CURRENT="$(snapshot)"
+if [ "$(get PERMADEATH_GRANT_HAS_ITEM)" = "PERMADEATH_GRANT_HAS_ITEM:0" ] \
+	&& [ "$(get PERMADEATH_GRANT_HAS_ITEM)" != "$green_grant" ]; then
+	pass "RED: config-only cost edit makes the revival item unaffordable"
+else
+	fail "grant cost edit did not change reachability: $(get PERMADEATH_GRANT_HAS_ITEM)"
+fi
+
 # GREEN: restore the config; every observation returns to baseline.
 cp "$BACKUP" "$SIM"
 CURRENT="$(snapshot)"
@@ -134,7 +158,8 @@ if [ "$(get PERMADEATH_RESET_EVENTS)" = "$green_reset" ] \
 	&& [ "$(get PERMADEATH_HEALTH)" = "$green_health" ] \
 	&& [ "$(get PERMADEATH_REVIVAL_RESET_EVENTS)" = "$green_revival_reset" ] \
 	&& [ "$(get PERMADEATH_REVIVAL_ALIVE)" = "$green_revival_alive" ] \
-	&& [ "$(get PERMADEATH_REVIVAL_HEALTH)" = "$green_revival_health" ]; then
+	&& [ "$(get PERMADEATH_REVIVAL_HEALTH)" = "$green_revival_health" ] \
+	&& [ "$(get PERMADEATH_GRANT_HAS_ITEM)" = "$green_grant" ]; then
 	pass "GREEN: restoring the config restores every observed behavior"
 else
 	fail "restoring config did not restore behavior: $(get PERMADEATH_RESET_EVENTS) $(get PERMADEATH_HEALTH) $(get PERMADEATH_REVIVAL_RESET_EVENTS)"

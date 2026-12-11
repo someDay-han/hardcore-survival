@@ -71,9 +71,9 @@ fi
 
 # --- AC2: eat action, stop-loss and death event ----------------------------
 if [ "$(get HEALTH_EAT_HUNGER)" = "HEALTH_EAT_HUNGER:50.000" ] \
-	&& [ "$(get HEALTH_EAT_HEALTH)" = "HEALTH_EAT_HEALTH:95.000" ] \
-	&& [ "$(get HEALTH_AFTER_EAT_4S)" = "HEALTH_AFTER_EAT_4S:95.000" ]; then
-	pass "eating raises hunger, regens health and stops the loss"
+	&& [ "$(get HEALTH_EAT_HEALTH)" = "HEALTH_EAT_HEALTH:90.000" ] \
+	&& [ "$(get HEALTH_AFTER_EAT_4S)" = "HEALTH_AFTER_EAT_4S:90.000" ]; then
+	pass "eating raises hunger and stops the loss without healing health"
 else
 	fail "eat action wrong: '$(get HEALTH_EAT_HUNGER)' '$(get HEALTH_EAT_HEALTH)' '$(get HEALTH_AFTER_EAT_4S)'"
 fi
@@ -126,16 +126,14 @@ else
 	fail "boundary config edit did not flip damage: '$(get HEALTH_BOUNDARY_ABOVE)' '$(get HEALTH_BOUNDARY_ZERO)'"
 fi
 
-# RED 3: change the eat amounts; the action must follow the config.
+# RED 3: change only the hunger delta; eating still never heals health.
 cp "$BACKUP_S" "$SIM"
 sed -i 's/"delta": 50.0/"delta": 70.0/' "$SIM"
-sed -i 's/"delta": 5.0/"delta": 8.0/' "$SIM"
 CURRENT="$(snapshot)"
 if [ "$(get HEALTH_EAT_HUNGER)" = "HEALTH_EAT_HUNGER:70.000" ] \
-	&& [ "$(get HEALTH_EAT_HEALTH)" = "HEALTH_EAT_HEALTH:98.000" ] \
-	&& [ "$(get HEALTH_EAT_HUNGER)" != "$green_eat_hunger" ] \
-	&& [ "$(get HEALTH_EAT_HEALTH)" != "$green_eat_health" ]; then
-	pass "RED: config-only eat edit changes both hunger and health restoration"
+	&& [ "$(get HEALTH_EAT_HEALTH)" = "HEALTH_EAT_HEALTH:90.000" ] \
+	&& [ "$(get HEALTH_EAT_HUNGER)" != "$green_eat_hunger" ]; then
+	pass "RED: config-only eat edit changes hunger restoration without adding healing"
 else
 	fail "eat config edit did not change restoration: '$(get HEALTH_EAT_HUNGER)' '$(get HEALTH_EAT_HEALTH)'"
 fi

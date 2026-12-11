@@ -38,8 +38,13 @@ func _rule(config: Dictionary, field: String) -> Dictionary:
 func _state(script, config: Dictionary, phase: String, has_light: bool, sanity: float) -> Dictionary:
 	var state: Dictionary = script.create_initial_state(config)
 	state["phase"] = phase
-	state["has_light"] = has_light
+	state["has_light"] = 1.0 if has_light else 0.0
 	state["sanity"] = sanity
+	return state
+
+func _state_with_distance(script, config: Dictionary, phase: String, has_light: bool, distance: float, sanity: float) -> Dictionary:
+	var state: Dictionary = _state(script, config, phase, has_light, sanity)
+	state["light_distance"] = distance
 	return state
 
 func _drain(script, config: Dictionary, phase: String, has_light: bool, sanity: float, seconds: float) -> float:
@@ -73,6 +78,22 @@ func test_near_light_drains_sanity_at_the_verified_five_per_minute() -> void:
 	if script == null:
 		return
 	assert_almost_eq(_drain(script, _config(), "day", true, 100.0, 60.0), 95.0, 0.0001, "one minute near a light costs exactly 5 sanity")
+
+func test_a_light_source_within_distance_drains_at_the_slow_rate() -> void:
+	var script = _core_script()
+	if script == null:
+		return
+	var core = script.new(_config())
+	var state: Dictionary = _state_with_distance(script, _config(), "day", false, 2.0, 100.0)
+	assert_almost_eq(float(core.tick(state, 60.0)[0]["sanity"]), 95.0, 0.0001, "within the configured distance counts as near a light source")
+
+func test_a_light_source_beyond_distance_does_not_drain_sanity() -> void:
+	var script = _core_script()
+	if script == null:
+		return
+	var core = script.new(_config())
+	var state: Dictionary = _state_with_distance(script, _config(), "day", false, 50.0, 100.0)
+	assert_eq(float(core.tick(state, 60.0)[0]["sanity"]), 100.0, "beyond the configured distance does not count as near")
 
 func test_full_day_without_light_does_not_drain_sanity() -> void:
 	var script = _core_script()

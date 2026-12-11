@@ -20,7 +20,7 @@ func _named_rule(config: Dictionary, section: String, name: String) -> Dictionar
 func _state(script, config: Dictionary, phase: String, has_light: bool, sanity: float, health: float) -> Dictionary:
 	var state: Dictionary = script.create_initial_state(config)
 	state["phase"] = phase
-	state["has_light"] = has_light
+	state["has_light"] = 1.0 if has_light else 0.0
 	state["sanity"] = sanity
 	state["health"] = health
 	return state

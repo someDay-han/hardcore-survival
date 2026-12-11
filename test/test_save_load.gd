@@ -72,9 +72,11 @@ func test_save_then_load_round_trips_the_world_state_exactly() -> void:
 		"health": 77.0,
 		"sanity": 12.25,
 		"is_alive": true,
-		"in_darkness": true,
-		"has_light": false,
+		"in_darkness": 1.0,
+		"has_light": 0.0,
 		"light_distance": -1.0,
+		"near_light": 0.0,
+		"shadow_creatures": 0.0,
 		"has_revival_item": true,
 		"inventory": {"wood": 3.0, "stone": 2.0},
 		"structures": []
